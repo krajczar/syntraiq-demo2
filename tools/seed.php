@@ -22,6 +22,7 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS production_entries',
     'DROP TABLE IF EXISTS tools',
     'DROP TABLE IF EXISTS alerts',
     'DROP TABLE IF EXISTS oee_history',
@@ -82,6 +83,15 @@ $schema = [
         last_maintenance DATE NULL,
         FOREIGN KEY (product_id) REFERENCES products(id),
         FOREIGN KEY (machine_id) REFERENCES machines(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE production_entries (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        order_id INT NOT NULL,
+        good INT NOT NULL DEFAULT 0,
+        scrap INT NOT NULL DEFAULT 0,
+        reason VARCHAR(30) NOT NULL DEFAULT 'other',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (order_id) REFERENCES orders(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -208,6 +218,18 @@ $stmt = $pdo->prepare(
 );
 foreach ($tools as [$code, $name, $pid, $mid, $cav, $status, $shots, $due, $last]) {
     $stmt->execute([$code, $name, $pid, $mid, $cav, $status, $shots, $due, $today->modify($last)->format('Y-m-d')]);
+}
+
+// Gyártási rögzítések (minta)
+$stmt = $pdo->prepare(
+    'INSERT INTO production_entries (order_id, good, scrap, reason, created_at) VALUES (?, ?, ?, ?, ?)'
+);
+foreach ([
+    [1, 480, 9, 'flash', '-3 hours'],
+    [1, 512, 7, 'short_shot', '-1 hours'],
+    [2, 390, 5, 'dimension', '-2 hours'],
+] as [$oid, $good, $scrap, $reason, $when]) {
+    $stmt->execute([$oid, $good, $scrap, $reason, (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
 }
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";

@@ -139,6 +139,51 @@ final class Data
                         'cycle' => $cycle, 'cav' => $cavities, 'weight' => $weight, 'id' => $id]);
     }
 
+    public static function productionFloor(PDO $db): array
+    {
+        return $db->query(
+            'SELECT m.*, o.code AS order_code, o.qty AS order_qty, o.produced AS order_produced,
+                    p.name AS product_name, t.code AS tool_code
+             FROM machines m
+             LEFT JOIN orders o ON o.id = m.current_order_id
+             LEFT JOIN products p ON p.id = o.product_id
+             LEFT JOIN tools t ON t.machine_id = m.id AND t.status = \'in_machine\'
+             ORDER BY m.name'
+        )->fetchAll();
+    }
+
+    public static function recordProduction(PDO $db, int $orderId, int $good, int $scrap, string $reason): string
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO production_entries (order_id, good, scrap, reason) VALUES (:o, :g, :s, :r)'
+        );
+        $stmt->execute(['o' => $orderId, 'g' => $good, 's' => $scrap, 'r' => $reason]);
+        $stmt = $db->prepare(
+            "UPDATE orders SET produced = LEAST(qty, produced + :g),
+                    status = IF(produced + :g >= qty, 'done', 'in_progress') WHERE id = :id"
+        );
+        $stmt->execute(['g' => $good, 'id' => $orderId]);
+        if ($scrap > 0) {
+            $stmt = $db->prepare(
+                'INSERT INTO scrap_reasons (reason_key, qty) VALUES (:k, :q)
+                 ON DUPLICATE KEY UPDATE qty = qty + :q'
+            );
+            $stmt->execute(['k' => 'common.scrap.reason.' . $reason, 'q' => $scrap]);
+        }
+        $stmt = $db->prepare('SELECT code FROM orders WHERE id = :id');
+        $stmt->execute(['id' => $orderId]);
+        return (string)$stmt->fetchColumn();
+    }
+
+    public static function recentProduction(PDO $db): array
+    {
+        return $db->query(
+            'SELECT e.*, o.code AS order_code FROM production_entries e
+             JOIN orders o ON o.id = e.order_id
+             ORDER BY e.created_at DESC, e.id DESC LIMIT 10'
+        )->fetchAll();
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');
