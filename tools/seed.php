@@ -22,6 +22,8 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS downtime_reasons',
+    'DROP TABLE IF EXISTS machine_oee_history',
     'DROP TABLE IF EXISTS maintenance_tasks',
     'DROP TABLE IF EXISTS capa_tickets',
     'DROP TABLE IF EXISTS measurements',
@@ -130,6 +132,20 @@ $schema = [
         status VARCHAR(30) NOT NULL DEFAULT 'planned',
         FOREIGN KEY (machine_id) REFERENCES machines(id),
         FOREIGN KEY (tool_id) REFERENCES tools(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE machine_oee_history (
+        machine_id INT NOT NULL,
+        day DATE NOT NULL,
+        availability DECIMAL(5,1) NOT NULL,
+        performance DECIMAL(5,1) NOT NULL,
+        quality DECIMAL(5,1) NOT NULL,
+        oee DECIMAL(5,1) NOT NULL,
+        PRIMARY KEY (machine_id, day),
+        FOREIGN KEY (machine_id) REFERENCES machines(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE downtime_reasons (
+        reason_key VARCHAR(120) PRIMARY KEY,
+        minutes INT NOT NULL
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -317,6 +333,34 @@ foreach ([
     ['K-2026-205', 'Szerszám SZ-102 karbantartása', null, 2, 'preventive', '+1 days', 'Karbantartó Károly', 'planned'],
 ] as [$code, $title, $mid, $tid, $type, $due, $assignee, $status]) {
     $stmt->execute([$code, $title, $mid, $tid, $type, $today->modify($due)->format('Y-m-d'), $assignee, $status]);
+}
+
+// Gépenkénti OEE 7 napra (összetevőkkel)
+$baseOee = [1 => [94.0, 95.5, 97.6], 2 => [90.5, 93.0, 96.4], 3 => [78.0, 88.5, 93.8], 4 => [70.0, 86.0, 96.5]];
+$stmt = $pdo->prepare(
+    'INSERT INTO machine_oee_history (machine_id, day, availability, performance, quality, oee) VALUES (?, ?, ?, ?, ?, ?)'
+);
+foreach ($baseOee as $mid => [$a, $perf, $qual]) {
+    for ($d = 6; $d >= 0; $d--) {
+        $drift = (($mid * 7 + $d * 3) % 5) - 2;
+        $av = $a + $drift;
+        $pe = $perf + ($drift / 2);
+        $qu = $qual;
+        $oee = round($av * $pe * $qu / 10000, 1);
+        $stmt->execute([$mid, $today->modify("-$d days")->format('Y-m-d'), $av, $pe, $qu, $oee]);
+    }
+}
+
+// Állásidő-okok
+$stmt = $pdo->prepare('INSERT INTO downtime_reasons (reason_key, minutes) VALUES (?, ?)');
+foreach ([
+    ['reports.reason.changeover', 640],
+    ['reports.reason.material_wait', 385],
+    ['reports.reason.tool_issue', 270],
+    ['reports.reason.quality_check', 180],
+    ['reports.reason.unplanned_stop', 145],
+] as $row) {
+    $stmt->execute($row);
 }
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";

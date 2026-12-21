@@ -246,6 +246,26 @@ final class Data
         return (string)$stmt->fetchColumn();
     }
 
+    public static function machineOee(PDO $db): array
+    {
+        return $db->query(
+            'SELECT m.name, m.status, m.shots_today,
+                    AVG(h.availability) AS availability,
+                    AVG(h.performance) AS performance,
+                    AVG(h.quality) AS quality,
+                    AVG(h.oee) AS oee
+             FROM machines m JOIN machine_oee_history h ON h.machine_id = m.id
+             GROUP BY m.id ORDER BY oee DESC'
+        )->fetchAll();
+    }
+
+    public static function downtimeReasons(PDO $db): array
+    {
+        return $db->query(
+            'SELECT reason_key, minutes FROM downtime_reasons ORDER BY minutes DESC'
+        )->fetchAll();
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');
