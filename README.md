@@ -54,5 +54,9 @@ A demó nem kapcsolódik éles rendszerhez, külső küldés nincs.
 
 ## Állapot
 
-Első változat: nyelvi motor (HU/EN), dashboard, géplista, rendelés-űrlap.
-Következő modulok a megvalósítási terv szerint (MES-mag előbb, ERP később).
+Kész modulok (mind HU/EN nyelvi fájlokkal, közös komponensekkel):
+vezérlőpult, gépek, szerszámok, termékek, rendelések, gyártótér,
+minőség (mérések, SPC, selejt-Pareto, CAPA), karbantartás,
+riportok (gépenkénti OEE, állásidő-okok, honosított CSV export),
+felhasználók (alapértelmezett nyelv mezővel), beállítások,
+súgók a fő képernyőkhöz. Az ERP modulok később, második körben készülnek.
