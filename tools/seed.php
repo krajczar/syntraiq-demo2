@@ -41,7 +41,11 @@ $schema = [
     "CREATE TABLE products (
         id INT AUTO_INCREMENT PRIMARY KEY,
         code VARCHAR(30) NOT NULL UNIQUE,
-        name VARCHAR(150) NOT NULL
+        name VARCHAR(150) NOT NULL,
+        material VARCHAR(80) NOT NULL DEFAULT '',
+        cycle_time DECIMAL(6,1) NOT NULL DEFAULT 0,
+        cavities INT NOT NULL DEFAULT 1,
+        weight_g DECIMAL(8,1) NOT NULL DEFAULT 0
     ) ENGINE=InnoDB",
     "CREATE TABLE orders (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -118,12 +122,12 @@ foreach ($users as [$u, $name, $role, $language]) {
 
 // Termékek (üzemi törzsadat — nem fordítódik)
 $products = [
-    ['P-1001', 'Burkolat A típus'],
-    ['P-1002', 'Csatlakozóház B'],
-    ['P-1003', 'Fogaskerék C'],
-    ['P-1004', 'Tartókonzol D'],
+    ['P-1001', 'Burkolat A típus', 'PP homopolimer', 24.6, 4, 38.5],
+    ['P-1002', 'Csatlakozóház B', 'PA6 GF30', 38.9, 8, 12.2],
+    ['P-1003', 'Fogaskerék C', 'POM', 19.3, 2, 8.7],
+    ['P-1004', 'Tartókonzol D', 'ABS', 27.5, 1, 64.0],
 ];
-$stmt = $pdo->prepare('INSERT INTO products (code, name) VALUES (?, ?)');
+$stmt = $pdo->prepare('INSERT INTO products (code, name, material, cycle_time, cavities, weight_g) VALUES (?, ?, ?, ?, ?, ?)');
 foreach ($products as $p) {
     $stmt->execute($p);
 }

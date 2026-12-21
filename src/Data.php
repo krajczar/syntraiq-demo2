@@ -110,6 +110,35 @@ final class Data
         return $code === false ? null : (string)$code;
     }
 
+    public static function productsDetailed(PDO $db): array
+    {
+        return $db->query(
+            "SELECT p.*, GROUP_CONCAT(t.code ORDER BY t.code SEPARATOR ', ') AS tool_code
+             FROM products p LEFT JOIN tools t ON t.product_id = p.id AND t.status != 'retired'
+             GROUP BY p.id ORDER BY p.code"
+        )->fetchAll();
+    }
+
+    public static function createProduct(PDO $db, string $code, string $name, string $material, float $cycle, int $cavities, float $weight): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO products (code, name, material, cycle_time, cavities, weight_g)
+             VALUES (:code, :name, :material, :cycle, :cav, :weight)'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'material' => $material,
+                        'cycle' => $cycle, 'cav' => $cavities, 'weight' => $weight]);
+    }
+
+    public static function updateProduct(PDO $db, int $id, string $code, string $name, string $material, float $cycle, int $cavities, float $weight): void
+    {
+        $stmt = $db->prepare(
+            'UPDATE products SET code = :code, name = :name, material = :material,
+                    cycle_time = :cycle, cavities = :cav, weight_g = :weight WHERE id = :id'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'material' => $material,
+                        'cycle' => $cycle, 'cav' => $cavities, 'weight' => $weight, 'id' => $id]);
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');
