@@ -22,6 +22,7 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS maintenance_tasks',
     'DROP TABLE IF EXISTS capa_tickets',
     'DROP TABLE IF EXISTS measurements',
     'DROP TABLE IF EXISTS production_entries',
@@ -116,6 +117,19 @@ $schema = [
         due_date DATE NULL,
         status VARCHAR(30) NOT NULL DEFAULT 'open',
         FOREIGN KEY (product_id) REFERENCES products(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE maintenance_tasks (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        title VARCHAR(200) NOT NULL,
+        machine_id INT NULL,
+        tool_id INT NULL,
+        type VARCHAR(20) NOT NULL DEFAULT 'preventive',
+        due_date DATE NULL,
+        assignee VARCHAR(100) NOT NULL DEFAULT '',
+        status VARCHAR(30) NOT NULL DEFAULT 'planned',
+        FOREIGN KEY (machine_id) REFERENCES machines(id),
+        FOREIGN KEY (tool_id) REFERENCES tools(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -287,6 +301,22 @@ foreach ([
     ['CAPA-2026-038', 'Beégés nyomok fogaskerék C-nél', 3, 'low', 'Minőség Mária', '-2 days', 'closed'],
 ] as [$code, $title, $pid, $sev, $owner, $due, $status]) {
     $stmt->execute([$code, $title, $pid, $sev, $owner, $today->modify($due)->format('Y-m-d'), $status]);
+}
+
+// Karbantartási feladatok
+$stmt = $pdo->prepare(
+    'INSERT INTO maintenance_tasks (code, title, machine_id, tool_id, type, due_date, assignee, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ([
+    ['K-2026-201', 'Hidraulikaolaj csere', 1, null, 'preventive', '+3 days', 'Operátor Ottó', 'planned'],
+    ['K-2026-202', 'Szerszám SZ-104 felújítása', null, 4, 'corrective', '-2 days', 'Karbantartó Károly', 'in_progress'],
+    ['K-2026-203', 'Biztonsági ellenőrzés', 2, null, 'inspection', '+10 days', 'Minőség Mária', 'planned'],
+    ['K-2026-204', 'Hűtőkör tisztítása', 4, null, 'preventive', '-6 days', 'Operátor Ottó', 'planned'],
+    ['K-2026-198', 'Fúvóka csere', 3, null, 'corrective', '-9 days', 'Karbantartó Károly', 'done'],
+    ['K-2026-205', 'Szerszám SZ-102 karbantartása', null, 2, 'preventive', '+1 days', 'Karbantartó Károly', 'planned'],
+] as [$code, $title, $mid, $tid, $type, $due, $assignee, $status]) {
+    $stmt->execute([$code, $title, $mid, $tid, $type, $today->modify($due)->format('Y-m-d'), $assignee, $status]);
 }
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";

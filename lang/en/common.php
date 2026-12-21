@@ -38,6 +38,7 @@ return [
     'common.status.open' => 'Open',
     'common.status.investigating' => 'Investigating',
     'common.status.closed' => 'Closed',
+    'common.status.overdue' => 'Overdue',
     'common.priority.low' => 'Low',
     'common.priority.normal' => 'Normal',
     'common.priority.high' => 'High',

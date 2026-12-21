@@ -214,6 +214,38 @@ final class Data
         return $code;
     }
 
+    public static function maintenanceTasks(PDO $db): array
+    {
+        return $db->query(
+            'SELECT t.*, m.name AS machine_name, tl.code AS tool_code
+             FROM maintenance_tasks t
+             LEFT JOIN machines m ON m.id = t.machine_id
+             LEFT JOIN tools tl ON tl.id = t.tool_id
+             ORDER BY FIELD(t.status, \'in_progress\', \'planned\', \'done\'), t.due_date'
+        )->fetchAll();
+    }
+
+    public static function createMaintenanceTask(PDO $db, string $title, ?int $machineId, string $type, ?string $due, string $assignee): string
+    {
+        $code = 'K-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
+        $stmt = $db->prepare(
+            'INSERT INTO maintenance_tasks (code, title, machine_id, type, due_date, assignee, status)
+             VALUES (:code, :title, :machine, :type, :due, :assignee, :status)'
+        );
+        $stmt->execute(['code' => $code, 'title' => $title, 'machine' => $machineId, 'type' => $type,
+                        'due' => $due, 'assignee' => $assignee, 'status' => 'planned']);
+        return $code;
+    }
+
+    public static function updateMaintenanceStatus(PDO $db, int $id, string $status): string
+    {
+        $stmt = $db->prepare('UPDATE maintenance_tasks SET status = :s WHERE id = :id');
+        $stmt->execute(['s' => $status, 'id' => $id]);
+        $stmt = $db->prepare('SELECT code FROM maintenance_tasks WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        return (string)$stmt->fetchColumn();
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');

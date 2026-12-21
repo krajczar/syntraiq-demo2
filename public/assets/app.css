@@ -165,3 +165,7 @@ textarea{font:inherit;padding:.55rem .7rem;border:1px solid var(--border);border
 html[data-theme="dark"] .badge.st-open{background:#471b1b;color:#ffb3b3}
 html[data-theme="dark"] .badge.st-investigating{background:#42320d;color:#ffd97a}
 html[data-theme="dark"] .badge.st-closed{background:#123c29;color:#7fe0b2}
+
+.badge.st-overdue{background:#fbe0e0;color:#9c2323}
+html[data-theme="dark"] .badge.st-overdue{background:#471b1b;color:#ffb3b3}
+.inline-form{display:inline}

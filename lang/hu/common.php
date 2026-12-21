@@ -38,6 +38,7 @@ return [
     'common.status.open' => 'Nyitott',
     'common.status.investigating' => 'Vizsgálat alatt',
     'common.status.closed' => 'Lezárt',
+    'common.status.overdue' => 'Lejárt',
     'common.priority.low' => 'Alacsony',
     'common.priority.normal' => 'Normál',
     'common.priority.high' => 'Magas',
