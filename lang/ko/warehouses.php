@@ -1,0 +1,25 @@
+<?php
+// 언어: 한국어 — 상태: 완료 — 마지막 수정: 2026-12-21
+return [
+    'warehouses.title' => '창고',
+    'warehouses.new.title' => '신규 창고',
+    'warehouses.field.code' => '코드',
+    'warehouses.field.name' => '이름',
+    'warehouses.field.location' => '위치',
+    'warehouses.field.capacity' => '수용량 (팔레트 위치)',
+    'warehouses.action.create' => '창고 추가',
+    'warehouses.created' => '창고가 추가되었습니다: {code}',
+    'warehouses.error.code' => '코드가 필요합니다.',
+    'warehouses.error.name' => '이름이 필요합니다.',
+    'warehouses.error.duplicate' => '이 코드의 창고가 이미 존재합니다.',
+    'warehouses.col.code' => '코드',
+    'warehouses.col.name' => '이름',
+    'warehouses.col.location' => '위치',
+    'warehouses.col.capacity' => '수용량',
+    'warehouses.col.items' => '보관 품목',
+    'warehouses.col.value' => '재고 금액',
+    'warehouses.capacity.pallets' => '{count}개 팔레트 위치',
+    'warehouses.items.count' => ['one' => '{count}개 품목', 'other' => '{count}개 품목'],
+    'warehouses.empty.title' => '창고 없음',
+    'warehouses.empty.text' => '위 양식을 사용하여 창고를 추가하세요.',
+];

@@ -21,7 +21,8 @@ Natív PHP (8.4), MariaDB, nginx + PHP-FPM, Vanilla JS. Keretrendszer nélkül.
   felhasználói és szervezeti alapértelmezett nyelv). Egyetlen kódbeli
   érintési pont a dátum-/számformátum sora a `src/Format.php`-ban,
   és szükség esetén a többesszám-szabály a `src/I18n.php`-ban.
-  Részletek és bizonyíték (német nyelv, 2026-12-21): `docs/uj-nyelv.md`.
+  Részletek és bizonyíték (német nyelv, 2026-12-21; koreai nyelv,
+  2026-12-21, mind a 533 kulccsal): `docs/uj-nyelv.md`.
 - Ellenőrzés: `php tools/check-lang.php` (hiányzó kulcsnál hibára bukik).
 
 ### Nyelvválasztás szabálya
@@ -32,7 +33,7 @@ nincs nyelvváltó, és a `?lang=` paraméter sem vált nyelvet.
 - A belépőoldali választó alapértéke **„Alapértelmezett”**: ilyenkor a
   felhasználóhoz rögzített alapértelmezett nyelv (`users.language`,
   felhasználó felvételekor állítható) lesz a munkamenet nyelve.
-- Ha a felhasználó a belépőoldalon nyelvet választ (Magyar/English/Deutsch),
+- Ha a felhasználó a belépőoldalon nyelvet választ (Magyar/English/Deutsch/한국어),
   az felülírja az alapértelmezettet, és a belépőoldal is azon a nyelven
   jelenik meg.
 - „Alapértelmezett” esetén a belépőoldal a böngésző nyelvén jelenik meg
@@ -58,7 +59,7 @@ A demó nem kapcsolódik éles rendszerhez, külső küldés nincs.
 
 ## Állapot
 
-Kész modulok (mind HU/EN/DE nyelvi fájlokkal, közös komponensekkel):
+Kész modulok (mind HU/EN/DE/KO nyelvi fájlokkal, közös komponensekkel):
 vezérlőpult, gépek, szerszámok, termékek, rendelések, gyártótér,
 minőség (mérések, SPC, selejt-Pareto, CAPA), karbantartás,
 riportok (gépenkénti OEE, állásidő-okok, honosított CSV export),

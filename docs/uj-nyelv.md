@@ -10,6 +10,15 @@ könyvtár 14 fájllal, mind a 348 kulccsal, plusz egy formátumsor a
 nyelvválasztóban, a felhasználói alapértelmezett nyelvnél és a
 szervezeti beállításban a Deutsch automatikusan megjelent.
 
+Ugyanígy került be a koreai nyelv is (2026-12-21): `lang/ko/`
+könyvtár 20 fájllal, mind az 533 kulccsal, nyelvnév-kulcsok
+(`한국어`) a négy nyelvben, egy formátumsor a `src/Format.php`-ban
+(koreai rövid dátum: `2026. 12. 21. 14:30`, szám: `1,234.56`), és
+a többesszám-szabály koreai ága a `src/I18n.php`-ban (koreaiul
+nincs többes alak, egy forma). A 한국어 a belépőoldali
+választóban, a felhasználói alapértelmezett nyelvnél és a
+szervezeti beállításban automatikusan megjelent.
+
 ## Lépések
 
 1. **Másold le egy meglévő nyelv könyvtárát**, pl. `lang/en/` →
@@ -22,7 +31,7 @@ szervezeti beállításban a Deutsch automatikusan megjelent.
    - `users.language.<kód>` (lang/*/users.php)
    - `settings.language.<kód>` (lang/*/settings.php)
 
-   A nyelv nevét a saját nyelvén írd (Magyar, English, Deutsch).
+   A nyelv nevét a saját nyelvén írd (Magyar, English, Deutsch, 한국어).
 4. **Ellenőrizd** a lefedettséget:
 
    ```

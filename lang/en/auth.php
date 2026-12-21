@@ -13,4 +13,5 @@ return [
     'auth.login.language_name.hu' => 'Magyar',
     'auth.login.language_name.en' => 'English',
     'auth.login.language_name.de' => 'Deutsch',
+    'auth.login.language_name.ko' => '한국어',
 ];

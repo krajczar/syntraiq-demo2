@@ -104,13 +104,14 @@ final class I18n
 
     /**
      * Többesszám-szabály nyelvenként.
-     * Magyar: egy alak (other). Angol és német: one/other (1 = one).
+     * Magyar és koreai: egy alak (other, koreaiul nincs többes alak).
+     * Angol és német: one/other (1 = one).
      * Új nyelvnél itt kell megadni a szabályt, ha eltér az one/other-től.
      */
     private function pluralForm(int $count): string
     {
         return match ($this->lang) {
-            'hu' => 'other',
+            'hu', 'ko' => 'other',
             'en', 'de' => $count === 1 ? 'one' : 'other',
             default => $count === 1 ? 'one' : 'other',
         };

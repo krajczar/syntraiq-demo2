@@ -28,4 +28,5 @@ return [
     'users.language.hu' => 'Magyar',
     'users.language.en' => 'English',
     'users.language.de' => 'Deutsch',
+    'users.language.ko' => '한국어',
 ];

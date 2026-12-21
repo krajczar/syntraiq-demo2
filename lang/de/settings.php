@@ -12,4 +12,5 @@ return [
     'settings.language.hu' => 'Magyar',
     'settings.language.en' => 'English',
     'settings.language.de' => 'Deutsch',
+    'settings.language.ko' => '한국어',
 ];

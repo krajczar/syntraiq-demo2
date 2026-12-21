@@ -15,13 +15,15 @@ final class Format
         'hu' => ['Y.m.d. H:i', 'Y.m.d.', ',', ' '],
         'en' => ['j M Y H:i', 'j M Y', '.', ','],
         'de' => ['d.m.Y H:i', 'd.m.Y', ',', '.'],
+        // Koreai rövid alak: 2026. 12. 21. 14:30 (24 órás), szám 1,234.56
+        'ko' => ['Y. m. d. H:i', 'Y. m. d.', '.', ','],
     ];
 
     public function __construct(private string $lang)
     {
     }
 
-    /** hu: 2026.12.21. 14:30 — en: 21 Dec 2026 14:30 — de: 21.12.2026 14:30 (24 órás) */
+    /** hu: 2026.12.21. 14:30 — en: 21 Dec 2026 14:30 — de: 21.12.2026 14:30 — ko: 2026. 12. 21. 14:30 (24 órás) */
     public function dateTime(?string $value): string
     {
         if (!$value) {
@@ -38,7 +40,7 @@ final class Format
         return (new DateTimeImmutable($value))->format($this->formats()[1]);
     }
 
-    /** hu: 1 234,5 — en: 1,234.5 — de: 1.234,5 */
+    /** hu: 1 234,5 — en/ko: 1,234.5 — de: 1.234,5 */
     public function number(float|int $value, int $decimals = 0): string
     {
         [, , $decimal, $thousands] = $this->formats();
