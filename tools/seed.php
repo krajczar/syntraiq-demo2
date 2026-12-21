@@ -22,6 +22,7 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS tools',
     'DROP TABLE IF EXISTS alerts',
     'DROP TABLE IF EXISTS oee_history',
     'DROP TABLE IF EXISTS scrap_reasons',
@@ -63,6 +64,20 @@ $schema = [
         cycle_time DECIMAL(6,1) NOT NULL DEFAULT 0,
         shots_today INT NOT NULL DEFAULT 0,
         FOREIGN KEY (current_order_id) REFERENCES orders(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE tools (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        name VARCHAR(150) NOT NULL,
+        product_id INT NULL,
+        machine_id INT NULL,
+        cavities INT NOT NULL DEFAULT 1,
+        status VARCHAR(30) NOT NULL DEFAULT 'available',
+        shots_total INT NOT NULL DEFAULT 0,
+        maintenance_due_shots INT NOT NULL DEFAULT 100000,
+        last_maintenance DATE NULL,
+        FOREIGN KEY (product_id) REFERENCES products(id),
+        FOREIGN KEY (machine_id) REFERENCES machines(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -172,6 +187,23 @@ foreach ([
     ['common.scrap.reason.other', 19],
 ] as $row) {
     $stmt->execute($row);
+}
+
+// Szerszámok (gépekhez és termékekhez kapcsolva)
+$tools = [
+    ['SZ-101', 'Burkolat szerszám A', 1, 1, 4, 'in_machine', 184320, 200000, '-42 days'],
+    ['SZ-102', 'Csatlakozóház szerszám B', 2, 2, 8, 'in_machine', 96540, 100000, '-18 days'],
+    ['SZ-103', 'Fogaskerék szerszám C', 3, null, 2, 'available', 45210, 120000, '-6 days'],
+    ['SZ-104', 'Tartókonzol szerszám D', 4, null, 1, 'maintenance', 210870, 200000, '-95 days'],
+    ['SZ-105', 'Burkolat szerszám A2 (tartalék)', 1, null, 4, 'available', 12800, 200000, '-3 days'],
+    ['SZ-090', 'Régi burkolat szerszám', 1, null, 2, 'retired', 512400, 500000, '-400 days'],
+];
+$stmt = $pdo->prepare(
+    'INSERT INTO tools (code, name, product_id, machine_id, cavities, status, shots_total, maintenance_due_shots, last_maintenance)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ($tools as [$code, $name, $pid, $mid, $cav, $status, $shots, $due, $last]) {
+    $stmt->execute([$code, $name, $pid, $mid, $cav, $status, $shots, $due, $today->modify($last)->format('Y-m-d')]);
 }
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";

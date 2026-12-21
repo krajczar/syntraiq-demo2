@@ -11,6 +11,7 @@ final class View
         $nav = [
             ['dashboard', '/', 'common.nav.dashboard', '▦'],
             ['machines', '/machines.php', 'common.nav.machines', '⚙'],
+            ['tools', '/tools.php', 'common.nav.tools', '⬢'],
             ['orders', '/orders.php', 'common.nav.orders', '☰'],
         ];
         $soon = ['common.nav.production', 'common.nav.quality', 'common.nav.maintenance', 'common.nav.reports', 'common.nav.settings'];

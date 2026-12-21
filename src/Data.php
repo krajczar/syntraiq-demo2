@@ -86,6 +86,30 @@ final class Data
         return $code;
     }
 
+    public static function tools(PDO $db): array
+    {
+        return $db->query(
+            'SELECT t.*, p.name AS product_name, m.name AS machine_name
+             FROM tools t
+             LEFT JOIN products p ON p.id = t.product_id
+             LEFT JOIN machines m ON m.id = t.machine_id
+             ORDER BY t.code'
+        )->fetchAll();
+    }
+
+    public static function updateTool(PDO $db, int $id, string $name, int $cavities, string $status, int $dueShots): ?string
+    {
+        $stmt = $db->prepare(
+            'UPDATE tools SET name = :name, cavities = :cav, status = :status,
+                    maintenance_due_shots = :due WHERE id = :id'
+        );
+        $stmt->execute(['name' => $name, 'cav' => $cavities, 'status' => $status, 'due' => $dueShots, 'id' => $id]);
+        $stmt = $db->prepare('SELECT code FROM tools WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $code = $stmt->fetchColumn();
+        return $code === false ? null : (string)$code;
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');

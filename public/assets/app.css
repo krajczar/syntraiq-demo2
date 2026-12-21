@@ -148,3 +148,12 @@ html[data-theme="dark"] .notice.error{background:#471b1b;color:#ffb3b3}
   .user-chip{display:none}
 }
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.badge.st-available{background:#dcf3e7;color:#0d6e43}
+.badge.st-in_machine{background:var(--blue-soft);color:var(--blue-dark)}
+.badge.st-retired{background:var(--surface-2);color:var(--muted)}
+html[data-theme="dark"] .badge.st-available{background:#123c29;color:#7fe0b2}
+html[data-theme="dark"] .badge.st-in_machine{background:#123a5f;color:#bcdcfb}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 1rem;align-items:end}
+.form-actions{display:flex;gap:.6rem;margin-bottom:.9rem}
+textarea{font:inherit;padding:.55rem .7rem;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);width:100%}
