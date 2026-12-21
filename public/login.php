@@ -9,7 +9,7 @@ if (!empty($_SESSION['user'])) {
 
 // Nyelvválasztás csak itt, belépéskor. A választó értéke:
 // 'default' = a felhasználó alapértelmezett nyelve (users.language),
-// 'hu'/'en' = kifejezett választás, ez lesz a munkamenet nyelve.
+// <nyelvkód> = kifejezett választás, ez lesz a munkamenet nyelve.
 $availableLangs = I18n::availableLanguages(APP_ROOT . '/lang');
 $choice = (string)($_POST['language'] ?? $_GET['lang'] ?? 'default');
 if ($choice !== 'default' && !in_array($choice, $availableLangs, true)) {

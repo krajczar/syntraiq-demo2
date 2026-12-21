@@ -1,23 +1,33 @@
 <?php
 declare(strict_types=1);
 
-/** Lokalizált formázás: dátum, szám, százalék, pénznem. */
+/**
+ * Lokalizált formázás: dátum, szám, százalék.
+ *
+ * Új nyelv felvételekor ide egy sor kerül a nyelv formátumaival
+ * (dátum, ezres- és tizedeselválasztó) — ez az egyetlen kódbeli
+ * érintési pont a lang/<nyelv>/ fájlok mellett.
+ */
 final class Format
 {
+    /** Nyelvenkénti formátumok: [dátum+idő, dátum, tizedesjel, ezresjel] */
+    private const FORMATS = [
+        'hu' => ['Y.m.d. H:i', 'Y.m.d.', ',', ' '],
+        'en' => ['j M Y H:i', 'j M Y', '.', ','],
+        'de' => ['d.m.Y H:i', 'd.m.Y', ',', '.'],
+    ];
+
     public function __construct(private string $lang)
     {
     }
 
-    /** hu: 2026.12.21. 14:30 — en: 21 Dec 2026 14:30 (nemzetközi, 24 órás) */
+    /** hu: 2026.12.21. 14:30 — en: 21 Dec 2026 14:30 — de: 21.12.2026 14:30 (24 órás) */
     public function dateTime(?string $value): string
     {
         if (!$value) {
             return '—';
         }
-        $dt = new DateTimeImmutable($value);
-        return $this->lang === 'hu'
-            ? $dt->format('Y.m.d. H:i')
-            : $dt->format('j M Y H:i');
+        return (new DateTimeImmutable($value))->format($this->formats()[0]);
     }
 
     public function date(?string $value): string
@@ -25,22 +35,25 @@ final class Format
         if (!$value) {
             return '—';
         }
-        $dt = new DateTimeImmutable($value);
-        return $this->lang === 'hu'
-            ? $dt->format('Y.m.d.')
-            : $dt->format('j M Y');
+        return (new DateTimeImmutable($value))->format($this->formats()[1]);
     }
 
-    /** hu: 1 234,5 — en: 1,234.5 */
+    /** hu: 1 234,5 — en: 1,234.5 — de: 1.234,5 */
     public function number(float|int $value, int $decimals = 0): string
     {
-        return $this->lang === 'hu'
-            ? number_format((float)$value, $decimals, ',', ' ')
-            : number_format((float)$value, $decimals, '.', ',');
+        [, , $decimal, $thousands] = $this->formats();
+        return number_format((float)$value, $decimals, $decimal, $thousands);
     }
 
     public function percent(float $value, int $decimals = 1): string
     {
-        return $this->number($value, $decimals) . '%';
+        // Németül a százalékjel elé szóköz kerül: 78,5 %
+        return $this->number($value, $decimals) . ($this->lang === 'de' ? ' %' : '%');
+    }
+
+    /** @return array{string,string,string,string} */
+    private function formats(): array
+    {
+        return self::FORMATS[$this->lang] ?? self::FORMATS['en'];
     }
 }

@@ -27,4 +27,5 @@ return [
     'users.error.duplicate' => 'Ez a felhasználónév már foglalt.',
     'users.language.hu' => 'Magyar',
     'users.language.en' => 'English',
+    'users.language.de' => 'Deutsch',
 ];

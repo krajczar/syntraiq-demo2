@@ -27,4 +27,5 @@ return [
     'users.error.duplicate' => 'This username is already taken.',
     'users.language.hu' => 'Magyar',
     'users.language.en' => 'English',
+    'users.language.de' => 'Deutsch',
 ];

@@ -11,4 +11,5 @@ return [
     'settings.error.company' => 'Enter a company name.',
     'settings.language.hu' => 'Magyar',
     'settings.language.en' => 'English',
+    'settings.language.de' => 'Deutsch',
 ];

@@ -28,7 +28,7 @@ $langDir = APP_ROOT . '/lang';
  *   felületen nincs nyelvváltó, és a ?lang= paraméter sem vált nyelvet.
  * - A belépőoldali választó alapértéke „Alapértelmezett”: ilyenkor a
  *   felhasználóhoz rögzített alapértelmezett nyelv (users.language)
- *   érvényesül. Ha a felhasználó nyelvet választ (Magyar/English),
+ *   érvényesül. Ha a felhasználó nyelvet választ (pl. Magyar/English/Deutsch),
  *   az lesz a munkamenet nyelve.
  * - A választott nyelv a munkamenetben rögzül ($_SESSION['lang']),
  *   kilépésig nem változik.

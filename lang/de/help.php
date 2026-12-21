@@ -1,0 +1,13 @@
+<?php
+// Language: Deutsch — status: complete — last modified: 2026-12-21
+return [
+    'help.toggle' => 'Hilfe zu dieser Ansicht',
+    'help.dashboard.title' => 'Dashboard — Hilfe',
+    'help.dashboard.text' => 'Das Dashboard zeigt den Anlagenstatus auf einen Blick: durchschnittliche OEE, produzierende Maschinen, Aufträge in Produktion und Ausschussquote. Maschinenzustände und Meldungen heben dringende Punkte hervor; die Diagramme zeigen die OEE der letzten 7 Tage und den Ausschuss nach Ursache.',
+    'help.machines.title' => 'Maschinen — Hilfe',
+    'help.machines.text' => 'Die Maschinenliste zeigt jede Spritzgießmaschine mit Status, aktuellem Produkt und Auftrag, OEE, Zykluszeit und Schüssen heute. Mit Suche und Statusfilter lässt sich die Liste eingrenzen.',
+    'help.orders.title' => 'Aufträge — Hilfe',
+    'help.orders.text' => 'Einen neuen Fertigungsauftrag legen Sie mit Produkt, Menge, Liefertermin und Priorität an. Die Liste zeigt Auftragsfortschritt, zugeordnete Maschine und Restmenge.',
+    'help.production.title' => 'Produktionsbereich — Hilfe',
+    'help.production.text' => 'Der Produktionsbereich zeigt je Maschine den laufenden Auftrag, das Produkt, das Werkzeug und den Fortschritt. Über das Erfassungsformular melden Sie Gutteile und Ausschuss; Auftragsfortschritt und Ausschuss-Pareto aktualisieren sich sofort.',
+];

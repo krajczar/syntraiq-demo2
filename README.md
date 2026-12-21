@@ -17,7 +17,11 @@ Natív PHP (8.4), MariaDB, nginx + PHP-FPM, Vanilla JS. Keretrendszer nélkül.
 - Paraméterezés névvel: `t('orders.remaining', ['count' => 5])`,
   többes szám nyelvenkénti szabállyal.
 - Új nyelv: `lang/<uj-nyelv>/` könyvtár ugyanazokkal a fájlokkal és
-  kulcsokkal — kódmódosítás nem kell.
+  kulcsokkal; a rendszer magától felismeri (belépőoldali választó,
+  felhasználói és szervezeti alapértelmezett nyelv). Egyetlen kódbeli
+  érintési pont a dátum-/számformátum sora a `src/Format.php`-ban,
+  és szükség esetén a többesszám-szabály a `src/I18n.php`-ban.
+  Részletek és bizonyíték (német nyelv, 2026-12-21): `docs/uj-nyelv.md`.
 - Ellenőrzés: `php tools/check-lang.php` (hiányzó kulcsnál hibára bukik).
 
 ### Nyelvválasztás szabálya
@@ -28,7 +32,7 @@ nincs nyelvváltó, és a `?lang=` paraméter sem vált nyelvet.
 - A belépőoldali választó alapértéke **„Alapértelmezett”**: ilyenkor a
   felhasználóhoz rögzített alapértelmezett nyelv (`users.language`,
   felhasználó felvételekor állítható) lesz a munkamenet nyelve.
-- Ha a felhasználó a belépőoldalon nyelvet választ (Magyar/English),
+- Ha a felhasználó a belépőoldalon nyelvet választ (Magyar/English/Deutsch),
   az felülírja az alapértelmezettet, és a belépőoldal is azon a nyelven
   jelenik meg.
 - „Alapértelmezett” esetén a belépőoldal a böngésző nyelvén jelenik meg
@@ -54,7 +58,8 @@ A demó nem kapcsolódik éles rendszerhez, külső küldés nincs.
 
 ## Állapot
 
-Kész modulok (mind HU/EN nyelvi fájlokkal, közös komponensekkel):
+Kész modulok (mind HU/EN/DE nyelvi fájlokkal, 348 kulcs nyelvenként,
+közös komponensekkel):
 vezérlőpult, gépek, szerszámok, termékek, rendelések, gyártótér,
 minőség (mérések, SPC, selejt-Pareto, CAPA), karbantartás,
 riportok (gépenkénti OEE, állásidő-okok, honosított CSV export),

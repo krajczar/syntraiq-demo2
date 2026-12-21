@@ -11,4 +11,5 @@ return [
     'settings.error.company' => 'Adj meg cégnevet.',
     'settings.language.hu' => 'Magyar',
     'settings.language.en' => 'English',
+    'settings.language.de' => 'Deutsch',
 ];
