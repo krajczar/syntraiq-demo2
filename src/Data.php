@@ -459,7 +459,7 @@ final class Data
         $belowMin = $db->query(
             'SELECT i.code, i.name, i.unit, i.min_stock, COALESCE(SUM(s.qty), 0) AS total_qty
              FROM items i LEFT JOIN stock s ON s.item_id = i.id
-             GROUP BY i.id HAVING total_qty < i.min_stock ORDER BY (i.min_stock - total_qty) DESC'
+             GROUP BY i.id HAVING total_qty < i.min_stock ORDER BY (i.min_stock - COALESCE(SUM(s.qty), 0)) DESC'
         )->fetchAll();
         $byCategory = $db->query(
             'SELECT i.category, COALESCE(SUM(s.qty * i.unit_price), 0) AS value

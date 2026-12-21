@@ -58,10 +58,17 @@ A demó nem kapcsolódik éles rendszerhez, külső küldés nincs.
 
 ## Állapot
 
-Kész modulok (mind HU/EN/DE nyelvi fájlokkal, 348 kulcs nyelvenként,
-közös komponensekkel):
+Kész modulok (mind HU/EN/DE nyelvi fájlokkal, közös komponensekkel):
 vezérlőpult, gépek, szerszámok, termékek, rendelések, gyártótér,
 minőség (mérések, SPC, selejt-Pareto, CAPA), karbantartás,
 riportok (gépenkénti OEE, állásidő-okok, honosított CSV export),
 felhasználók (alapértelmezett nyelv mezővel), beállítások,
-súgók a fő képernyőkhöz. Az ERP modulok később, második körben készülnek.
+súgók a fő képernyőkhöz.
+
+ERP modulok (második kör, 2026-12-21): ERP áttekintő (készletérték,
+nyitott beszerzés/értékesítés, minimum alatt lévő cikkek), partnerek
+(vevő/beszállító), cikkek és készlet (raktárankénti készlet, minimum
+jelölés, készletmozgások), raktárak, beszerzés, értékesítés
+(gyártási rendeléshez kapcsolva). A mintaadat koherens: a cikkek a
+termékek anyagához, a késztermékek a termékekhez, az értékesítési
+rendelések a gyártási rendelésekhez kapcsolódnak.
