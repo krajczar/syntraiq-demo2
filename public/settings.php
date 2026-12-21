@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('settings');
 
 $errors = [];
 $notice = null;
 $languages = I18n::availableLanguages(APP_ROOT . '/lang');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('settings');
     $company = trim((string)($_POST['company_name'] ?? ''));
     $defaultLanguage = in_array($_POST['default_language'] ?? '', $languages, true)
         ? $_POST['default_language'] : 'hu';
@@ -36,7 +38,8 @@ View::header('settings.title', 'settings');
 
 <section class="card">
   <h2><?= t('settings.org.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('settings')): ?>
+<form method="post" class="form-grid" novalidate>
     <label><?= t('settings.field.company') ?>
       <input type="text" name="company_name" value="<?= e($company) ?>" required>
     </label>
@@ -55,5 +58,6 @@ View::header('settings.title', 'settings');
       <button class="btn primary" type="submit"><?= t('common.action.save') ?></button>
     </div>
   </form>
+<?php endif; ?>
 </section>
 <?php View::footer(); ?>

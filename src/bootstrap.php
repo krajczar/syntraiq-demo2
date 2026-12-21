@@ -7,6 +7,7 @@ require APP_ROOT . '/src/I18n.php';
 require APP_ROOT . '/src/Format.php';
 require APP_ROOT . '/src/Data.php';
 require APP_ROOT . '/src/View.php';
+require APP_ROOT . '/src/Auth.php';
 
 $configFile = APP_ROOT . '/config.php';
 $config = is_file($configFile) ? require $configFile : require APP_ROOT . '/config.example.php';

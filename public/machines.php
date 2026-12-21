@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('machines');
 
 $q = trim((string)($_GET['q'] ?? ''));
 $status = (string)($_GET['status'] ?? '');

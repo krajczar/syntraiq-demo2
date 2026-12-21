@@ -268,6 +268,8 @@ $users = [
     ['operator', 'Operátor Ottó', 'operator', 'hu'],
     ['quality', 'Minőség Mária', 'quality', 'en'],
     ['manager', 'Vezető Viktor', 'manager', 'hu'],
+    ['maintenance', 'Karbantartó Károly', 'maintenance', 'hu'],
+    ['viewer', 'Néző Nóra', 'viewer', 'hu'],
 ];
 $stmt = $pdo->prepare('INSERT INTO users (username, display_name, role, language, password_hash) VALUES (?, ?, ?, ?, ?)');
 foreach ($users as [$u, $name, $role, $language]) {

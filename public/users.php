@@ -2,14 +2,16 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('users');
 
 $errors = [];
 $notice = null;
-$roles = ['admin', 'operator', 'quality', 'manager'];
+$roles = Auth::ROLES;
 $languages = I18n::availableLanguages(APP_ROOT . '/lang');
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('users');
     $username = trim((string)($_POST['username'] ?? ''));
     $name = trim((string)($_POST['display_name'] ?? ''));
     $role = in_array($_POST['role'] ?? '', $roles, true) ? $_POST['role'] : 'operator';
@@ -59,7 +61,8 @@ View::header('users.title', 'users');
 
 <section class="card">
   <h2><?= $edit ? t('users.edit.title', ['name' => $edit['display_name']]) : t('users.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('users')): ?>
+<form method="post" class="form-grid" novalidate>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('users.field.username') ?>
       <input type="text" name="username" value="<?= e($edit['username'] ?? '') ?>" required>
@@ -91,6 +94,7 @@ View::header('users.title', 'users');
       <?php if ($edit): ?><a class="btn ghost" href="/users.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <p class="muted"><?= t('users.count', ['count' => count($users)]) ?></p>
@@ -112,7 +116,7 @@ View::header('users.title', 'users');
         <td><?= e($u['display_name']) ?></td>
         <td><?= t('common.role.' . $u['role']) ?></td>
         <td><?= t('users.language.' . $u['language']) ?></td>
-        <td><a class="btn ghost" href="/users.php?id=<?= (int)$u['id'] ?>"><?= t('users.action.edit') ?></a></td>
+        <?php if (Auth::canWrite('users')): ?><td><a class="btn ghost" href="/users.php?id=<?= (int)$u['id'] ?>"><?= t('users.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('orders');
 
 $products = Data::products($db);
 $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('orders');
     $productId = (int)($_POST['product_id'] ?? 0);
     $qty = (int)($_POST['qty'] ?? 0);
     $due = (string)($_POST['due_date'] ?? '');
@@ -40,7 +42,8 @@ View::help('orders');
 <section class="grid-orders">
   <article class="card">
     <h2><?= t('orders.new.title') ?></h2>
-    <form method="post" id="orderForm" novalidate>
+    <?php if (Auth::canWrite('orders')): ?>
+<form method="post" id="orderForm" novalidate>
       <label><?= t('orders.field.product') ?>
         <select name="product_id" id="productSelect" required>
           <?php foreach ($products as $p): ?>
@@ -65,6 +68,7 @@ View::help('orders');
          data-template="<?= e(t('orders.summary', ['qty' => '{qty}', 'due' => '{due}'])) ?>"></p>
       <button class="btn primary" type="submit"><?= t('orders.action.create') ?></button>
     </form>
+<?php endif; ?>
   </article>
 
   <article class="card table-card">

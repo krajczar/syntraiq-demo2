@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('dashboard');
 
 $machines = Data::machines($db);
 $orders = Data::orders($db);

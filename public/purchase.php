@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('purchase');
 
 $partners = array_values(array_filter(Data::partners($db), fn($p) => $p['type'] !== 'customer'));
 $items = Data::itemsWithStock($db);
@@ -9,6 +10,7 @@ $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('purchase');
     $partnerId = (int)($_POST['partner_id'] ?? 0);
     $itemId = (int)($_POST['item_id'] ?? 0);
     $qty = (float)str_replace(',', '.', (string)($_POST['qty'] ?? '0'));
@@ -75,7 +77,8 @@ View::header('purchase.title', 'purchase');
 
 <section class="card">
   <h2><?= t('purchase.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('purchase')): ?>
+<form method="post" class="form-grid" novalidate>
     <label><?= t('purchase.field.supplier') ?>
       <select name="partner_id" required>
         <?php foreach ($partners as $p): ?>
@@ -103,6 +106,7 @@ View::header('purchase.title', 'purchase');
       <button class="btn primary" type="submit"><?= t('purchase.action.create') ?></button>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <form class="toolbar" method="get" role="search">

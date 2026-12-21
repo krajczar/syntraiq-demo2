@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('erp');
 
 $kpi = Data::erpKpis($db);
 $movements = Data::stockMovements($db, 6);

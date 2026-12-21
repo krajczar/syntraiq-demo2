@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('maintenance');
 
 $errors = [];
 $notice = null;
 $types = ['preventive', 'corrective', 'inspection'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('maintenance');
     if (isset($_POST['task_id'], $_POST['new_status'])) {
         $newStatus = in_array($_POST['new_status'], ['in_progress', 'done'], true) ? $_POST['new_status'] : null;
         if ($newStatus) {
@@ -67,7 +69,8 @@ View::header('maintenance.title', 'maintenance');
 
 <section class="card">
   <h2><?= t('maintenance.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('maintenance')): ?>
+<form method="post" class="form-grid" novalidate>
     <label><?= t('maintenance.field.title') ?>
       <input type="text" name="title" required>
     </label>
@@ -95,6 +98,7 @@ View::header('maintenance.title', 'maintenance');
       <button class="btn primary" type="submit"><?= t('maintenance.action.create') ?></button>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <form class="toolbar" method="get">
@@ -141,15 +145,19 @@ View::header('maintenance.title', 'maintenance');
         <td><?= View::statusBadge($task['display_status']) ?></td>
         <td>
           <?php if ($task['status'] === 'planned'): ?>
-          <form method="post" class="inline-form">
+          <?php if (Auth::canWrite('maintenance')): ?>
+<form method="post" class="inline-form">
             <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
             <button class="btn ghost" type="submit" name="new_status" value="in_progress"><?= t('maintenance.action.start') ?></button>
           </form>
+<?php endif; ?>
           <?php elseif ($task['status'] === 'in_progress'): ?>
-          <form method="post" class="inline-form">
+          <?php if (Auth::canWrite('maintenance')): ?>
+<form method="post" class="inline-form">
             <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
             <button class="btn ghost" type="submit" name="new_status" value="done"><?= t('maintenance.action.done') ?></button>
           </form>
+<?php endif; ?>
           <?php endif; ?>
         </td>
       </tr>

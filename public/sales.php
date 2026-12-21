@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('sales');
 
 $partners = array_values(array_filter(Data::partners($db), fn($p) => $p['type'] !== 'supplier'));
 $products = Data::products($db);
@@ -9,6 +10,7 @@ $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('sales');
     $partnerId = (int)($_POST['partner_id'] ?? 0);
     $productId = (int)($_POST['product_id'] ?? 0);
     $qty = (int)($_POST['qty'] ?? 0);
@@ -70,7 +72,8 @@ View::header('sales.title', 'sales');
 
 <section class="card">
   <h2><?= t('sales.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('sales')): ?>
+<form method="post" class="form-grid" novalidate>
     <label><?= t('sales.field.customer') ?>
       <select name="partner_id" required>
         <?php foreach ($partners as $p): ?>
@@ -98,6 +101,7 @@ View::header('sales.title', 'sales');
       <button class="btn primary" type="submit"><?= t('sales.action.create') ?></button>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <form class="toolbar" method="get" role="search">

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('partners');
 
 $errors = [];
 $notice = null;
@@ -9,6 +10,7 @@ $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $types = ['customer', 'supplier', 'both'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('partners');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
     $type = in_array($_POST['type'] ?? '', $types, true) ? $_POST['type'] : 'customer';
@@ -62,7 +64,8 @@ View::header('partners.title', 'partners');
 
 <section class="card">
   <h2><?= $edit ? t('partners.edit.title', ['name' => $edit['name']]) : t('partners.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('partners')): ?>
+<form method="post" class="form-grid" novalidate>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('partners.field.code') ?>
       <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" required>
@@ -97,6 +100,7 @@ View::header('partners.title', 'partners');
       <?php if ($edit): ?><a class="btn ghost" href="/partners.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <form class="toolbar" method="get" role="search">
@@ -140,7 +144,7 @@ View::header('partners.title', 'partners');
         <td><?= e($p['contact'] ?: '—') ?><?php if ($p['email']): ?><br><small class="muted"><?= e($p['email']) ?></small><?php endif; ?></td>
         <td><?= e($p['city'] ?: '—') ?></td>
         <td class="num"><?= t('partners.terms.days', ['count' => (int)$p['payment_terms']]) ?></td>
-        <td><a class="btn ghost" href="/partners.php?id=<?= (int)$p['id'] ?>"><?= t('common.action.edit') ?></a></td>
+        <?php if (Auth::canWrite('partners')): ?><td><a class="btn ghost" href="/partners.php?id=<?= (int)$p['id'] ?>"><?= t('common.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

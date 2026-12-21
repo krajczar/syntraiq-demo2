@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 $user = requireLogin();
+Auth::requirePage('notifications');
 
 $templates = ['andon', 'maintenance', 'digest'];
 $selected = in_array($_GET['template'] ?? '', $templates, true) ? $_GET['template'] : 'andon';
@@ -56,6 +57,7 @@ $body = t('emails.' . $selected . '.body', $params[$selected]);
 
 $logFile = APP_ROOT . '/storage/logs/mail.log';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('notifications');
     // Demó: valódi küldés nincs, csak naplózás (storage/logs/mail.log).
     $dir = dirname($logFile);
     if (!is_dir($dir)) {
@@ -97,9 +99,11 @@ View::header('emails.title', 'notifications');
   <p><strong><?= t('emails.preview.subject') ?>:</strong> <?= e($subject) ?></p>
   <p><strong><?= t('emails.preview.body') ?>:</strong></p>
   <pre style="white-space:pre-wrap;font-family:inherit;background:var(--surface-muted,#f8fafc);border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:12px;"><?= e($body) ?></pre>
-  <form method="post" action="/notifications.php?template=<?= e($selected) ?>">
+  <?php if (Auth::canWrite('notifications')): ?>
+<form method="post" action="/notifications.php?template=<?= e($selected) ?>">
     <button class="btn primary" type="submit"><?= t('emails.action.send_demo') ?></button>
   </form>
+<?php endif; ?>
 </section>
 
 <section class="card">

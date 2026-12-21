@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('tools');
 
 $errors = [];
 $saved = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $editId > 0) {
+    Auth::requireWrite('tools');
     $name = trim((string)($_POST['name'] ?? ''));
     $cavities = (int)($_POST['cavities'] ?? 0);
     $status = in_array($_POST['status'] ?? '', ['available', 'in_machine', 'maintenance', 'retired'], true)
@@ -59,7 +61,8 @@ View::header('tools.title', 'tools');
 <?php if ($edit): ?>
 <section class="card">
   <h2><?= t('tools.edit.title', ['name' => $edit['name']]) ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('tools')): ?>
+<form method="post" class="form-grid" novalidate>
     <input type="hidden" name="id" value="<?= (int)$edit['id'] ?>">
     <label><?= t('tools.field.name') ?>
       <input type="text" name="name" value="<?= e($edit['name']) ?>" required>
@@ -83,6 +86,7 @@ View::header('tools.title', 'tools');
       <a class="btn ghost" href="/tools.php"><?= t('common.action.cancel') ?></a>
     </div>
   </form>
+<?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -138,7 +142,7 @@ View::header('tools.title', 'tools');
           <span class="badge <?= $dueClass ?>"><?= t($dueKey) ?></span>
           <small class="muted"><?= t('tools.shots_remaining', ['count' => $fmt->number($remaining)]) ?></small>
         </td>
-        <td><a class="btn ghost" href="/tools.php?id=<?= (int)$tool['id'] ?>"><?= t('tools.action.edit') ?></a></td>
+        <?php if (Auth::canWrite('tools')): ?><td><a class="btn ghost" href="/tools.php?id=<?= (int)$tool['id'] ?>"><?= t('tools.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

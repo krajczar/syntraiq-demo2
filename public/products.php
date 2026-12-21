@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('products');
 
 $errors = [];
 $notice = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('products');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
     $material = trim((string)($_POST['material'] ?? ''));
@@ -59,7 +61,8 @@ View::header('products.title', 'products');
 
 <section class="card">
   <h2><?= $edit ? t('products.edit.title', ['name' => $edit['name']]) : t('products.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('products')): ?>
+<form method="post" class="form-grid" novalidate>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('products.field.code') ?>
       <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" required>
@@ -84,6 +87,7 @@ View::header('products.title', 'products');
       <?php if ($edit): ?><a class="btn ghost" href="/products.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <form class="toolbar" method="get" role="search">
@@ -125,7 +129,7 @@ View::header('products.title', 'products');
         <td class="num"><?= $fmt->number((int)$p['cavities']) ?></td>
         <td class="num"><?= $fmt->number((float)$p['weight_g'], 1) ?> <?= t('products.unit.grams') ?></td>
         <td><?= e($p['tool_code'] ?? '—') ?></td>
-        <td><a class="btn ghost" href="/products.php?id=<?= (int)$p['id'] ?>"><?= t('products.action.edit') ?></a></td>
+        <?php if (Auth::canWrite('products')): ?><td><a class="btn ghost" href="/products.php?id=<?= (int)$p['id'] ?>"><?= t('products.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

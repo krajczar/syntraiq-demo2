@@ -2,11 +2,13 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('quality');
 
 $errors = [];
 $notice = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('quality');
     $title = trim((string)($_POST['title'] ?? ''));
     $productId = (int)($_POST['product_id'] ?? 0) ?: null;
     $severity = in_array($_POST['severity'] ?? '', ['low', 'medium', 'high'], true) ? $_POST['severity'] : 'medium';
@@ -146,7 +148,8 @@ View::header('quality.title', 'quality');
 <section class="grid-2">
   <article class="card">
     <h2><?= t('quality.capa.new') ?></h2>
-    <form method="post" novalidate>
+    <?php if (Auth::canWrite('quality')): ?>
+<form method="post" novalidate>
       <label><?= t('quality.capa.field.title') ?>
         <input type="text" name="title" required>
       </label>
@@ -172,6 +175,7 @@ View::header('quality.title', 'quality');
       </label>
       <button class="btn primary" type="submit"><?= t('quality.capa.action.create') ?></button>
     </form>
+<?php endif; ?>
   </article>
 
   <article class="card table-card">

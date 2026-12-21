@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('production');
 
 $errors = [];
 $notice = null;
 $reasons = ['flash', 'short_shot', 'dimension', 'burn', 'other'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('production');
     $orderId = (int)($_POST['order_id'] ?? 0);
     $good = max(0, (int)($_POST['good'] ?? 0));
     $scrap = max(0, (int)($_POST['scrap'] ?? 0));
@@ -68,7 +70,8 @@ View::help('production');
 <section class="grid-2">
   <article class="card">
     <h2><?= t('production.record.title') ?></h2>
-    <form method="post" novalidate>
+    <?php if (Auth::canWrite('production')): ?>
+<form method="post" novalidate>
       <label><?= t('production.field.order') ?>
         <select name="order_id" required>
           <?php foreach ($orders as $o): ?>
@@ -91,6 +94,7 @@ View::help('production');
       </label>
       <button class="btn primary" type="submit"><?= t('production.action.record') ?></button>
     </form>
+<?php endif; ?>
   </article>
 
   <article class="card table-card">

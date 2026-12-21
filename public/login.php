@@ -19,7 +19,7 @@ if ($choice !== 'default' && !in_array($choice, $availableLangs, true)) {
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = (string)($_POST['role'] ?? '');
-    if (in_array($role, ['admin', 'operator', 'quality', 'manager'], true)) {
+    if (in_array($role, ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'], true)) {
         $user = Data::findUser($db, $role);
     } else {
         $user = Data::findUser($db, trim((string)($_POST['username'] ?? '')));
@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <p class="muted small"><?= t('auth.login.demo_hint') ?></p>
   <form method="post" class="role-row">
     <input type="hidden" name="language" value="<?= e($choice) ?>">
-    <?php foreach (['admin', 'operator', 'quality', 'manager'] as $role): ?>
+    <?php foreach (['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'] as $role): ?>
     <button class="btn ghost" type="submit" name="role" value="<?= $role ?>"><?= t('common.role.' . $role) ?></button>
     <?php endforeach; ?>
   </form>

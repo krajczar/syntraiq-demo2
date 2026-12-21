@@ -85,3 +85,34 @@ riportok / minőség / gyártótér képernyőről, a munkamenet nyelvén
 nyelvi kulcsból (`lang/<nyelv>/emails.php`), előnézettel az
 Értesítések oldalon. Valódi e-mail küldés nincs: a küldés demóban
 szimulált, és a `storage/logs/mail.log` fájlba naplózódik.
+
+## Szerepkör-jogosultságok
+
+Szerepkörök: `admin` (adminisztrátor), `operator` (gyártás/operátor),
+`quality` (minőségügy), `maintenance` (karbantartás), `manager`
+(vezetőség, csak olvasás), `viewer` (néző, csak olvasás).
+A menü szerepkör szerint szűr, minden oldal szerveroldalon ellenőrzi
+az olvasási jogot (jogosulatlan elérésnél honosított 403 oldal), és a
+módosító űrlapok/POST végpontok írási jogot kérnek. A `demo`
+felhasználó admin. A mátrix forrása: `src/Auth.php`.
+
+Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs hozzáférés.
+
+| Oldal | admin | operator | quality | maintenance | manager | viewer |
+|---|---|---|---|---|---|---|
+| Vezérlőpult | O | O | O | O | O | O |
+| Gépek | O | O | O | O | O | O |
+| Szerszámok | Í | O | O | Í | O | O |
+| Termékek | Í | O | O | O | O | O |
+| Gyártótér | Í | Í | O | O | O | O |
+| Rendelések | Í | Í | O | — | O | O |
+| Minőség | Í | O | Í | — | O | O |
+| Karbantartás | Í | O | — | Í | O | O |
+| Riportok | O | — | O | O | O | O |
+| Értesítések | Í | — | O | O | O | — |
+| Felhasználók | Í | — | — | — | — | — |
+| Beállítások | Í | — | — | — | — | — |
+| ERP áttekintő, partnerek, cikkek, raktárak, beszerzés, értékesítés | Í | — | — | — | O | O |
+
+PDF: műszakjelentés minden szerepkörnek; OEE riport operator kivételével;
+minőségi tanúsítvány admin, quality, manager és viewer szerepkörnek.

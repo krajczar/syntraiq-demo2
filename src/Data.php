@@ -70,20 +70,30 @@ final class Data
 
     public static function createOrder(PDO $db, int $productId, int $qty, string $dueDate, string $priority): string
     {
-        $code = 'R-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
         $stmt = $db->prepare(
             'INSERT INTO orders (code, product_id, qty, produced, status, priority, due_date)
              VALUES (:code, :product, :qty, 0, :status, :priority, :due)'
         );
-        $stmt->execute([
-            'code' => $code,
-            'product' => $productId,
-            'qty' => $qty,
-            'status' => 'planned',
-            'priority' => $priority,
-            'due' => $dueDate,
-        ]);
-        return $code;
+        // A véletlen kód ütközhet meglévő rendeléssel: ütközésnél újrapróbáljuk.
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $code = 'R-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
+            try {
+                $stmt->execute([
+                    'code' => $code,
+                    'product' => $productId,
+                    'qty' => $qty,
+                    'status' => 'planned',
+                    'priority' => $priority,
+                    'due' => $dueDate,
+                ]);
+                return $code;
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) !== 1062) {
+                    throw $e;
+                }
+            }
+        }
+        throw new RuntimeException('Nem sikerült egyedi rendeléskódot generálni.');
     }
 
     public static function tools(PDO $db): array

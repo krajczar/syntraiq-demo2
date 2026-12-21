@@ -22,6 +22,8 @@ final class View
             ['settings', '/settings.php', 'common.nav.settings', '⚙'],
             ['orders', '/orders.php', 'common.nav.orders', '☰'],
         ];
+        // Menüszűrés szerepkör szerint: amihez nincs olvasási jog, nem jelenik meg.
+        $nav = array_values(array_filter($nav, fn($item) => Auth::canRead($item[0])));
         // ERP szekció: csak a kész modulok jelennek meg (fájl létezése alapján).
         $erpNav = array_values(array_filter([
             ['erp', '/erp.php', 'common.nav.erp_overview', '◆'],
@@ -30,7 +32,7 @@ final class View
             ['warehouses', '/warehouses.php', 'common.nav.warehouses', '⌂'],
             ['purchase', '/purchase.php', 'common.nav.purchase', '⇥'],
             ['sales', '/sales.php', 'common.nav.sales', '⇤'],
-        ], fn($item) => is_file(APP_ROOT . '/public' . $item[1])));
+        ], fn($item) => is_file(APP_ROOT . '/public' . $item[1]) && Auth::canRead($item[0])));
         ?>
 <!DOCTYPE html>
 <html lang="<?= e($lang) ?>">

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 require APP_ROOT . '/src/Pdf.php';
 requireLogin();
+Auth::requirePdf((string)($_GET['doc'] ?? ''));
 
 $doc = $_GET['doc'] ?? '';
 [$filename, $content] = match ($doc) {

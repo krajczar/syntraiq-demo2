@@ -2,11 +2,13 @@
 declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
+Auth::requirePage('warehouses');
 
 $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Auth::requireWrite('warehouses');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
     $location = trim((string)($_POST['location'] ?? ''));
@@ -54,7 +56,8 @@ View::header('warehouses.title', 'warehouses');
 
 <section class="card">
   <h2><?= t('warehouses.new.title') ?></h2>
-  <form method="post" class="form-grid" novalidate>
+  <?php if (Auth::canWrite('warehouses')): ?>
+<form method="post" class="form-grid" novalidate>
     <label><?= t('warehouses.field.code') ?>
       <input type="text" name="code" required>
     </label>
@@ -71,6 +74,7 @@ View::header('warehouses.title', 'warehouses');
       <button class="btn primary" type="submit"><?= t('warehouses.action.create') ?></button>
     </div>
   </form>
+<?php endif; ?>
 </section>
 
 <?php if (!$warehouses): ?>
