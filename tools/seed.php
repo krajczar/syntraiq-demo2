@@ -22,6 +22,8 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS capa_tickets',
+    'DROP TABLE IF EXISTS measurements',
     'DROP TABLE IF EXISTS production_entries',
     'DROP TABLE IF EXISTS tools',
     'DROP TABLE IF EXISTS alerts',
@@ -92,6 +94,28 @@ $schema = [
         reason VARCHAR(30) NOT NULL DEFAULT 'other',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (order_id) REFERENCES orders(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE measurements (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        product_id INT NOT NULL,
+        characteristic VARCHAR(40) NOT NULL,
+        nominal DECIMAL(8,2) NOT NULL,
+        tolerance DECIMAL(8,2) NOT NULL,
+        measured DECIMAL(8,2) NOT NULL,
+        result VARCHAR(10) NOT NULL,
+        measured_at DATETIME NOT NULL,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE capa_tickets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        title VARCHAR(200) NOT NULL,
+        product_id INT NULL,
+        severity VARCHAR(20) NOT NULL DEFAULT 'medium',
+        owner VARCHAR(100) NOT NULL DEFAULT '',
+        due_date DATE NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'open',
+        FOREIGN KEY (product_id) REFERENCES products(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -230,6 +254,39 @@ foreach ([
     [2, 390, 5, 'dimension', '-2 hours'],
 ] as [$oid, $good, $scrap, $reason, $when]) {
     $stmt->execute([$oid, $good, $scrap, $reason, (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
+}
+
+// Minőségi mérések (falvastagság SPC-hez + egyéb jellemzők)
+$stmt = $pdo->prepare(
+    'INSERT INTO measurements (product_id, characteristic, nominal, tolerance, measured, result, measured_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+$wall = [2.48, 2.51, 2.47, 2.53, 2.50, 2.46, 2.52, 2.49, 2.61, 2.50, 2.48, 2.51];
+foreach ($wall as $i => $v) {
+    $result = abs($v - 2.50) <= 0.10 ? 'pass' : 'fail';
+    $stmt->execute([1, 'wall_thickness', 2.50, 0.10, $v, $result,
+        (new DateTimeImmutable())->modify('-' . (count($wall) - $i) . ' hours')->format('Y-m-d H:i:s')]);
+}
+foreach ([
+    [2, 'outer_diameter', 32.00, 0.15, 32.08, 'pass', '-5 hours'],
+    [2, 'outer_diameter', 32.00, 0.15, 31.79, 'fail', '-4 hours'],
+    [3, 'weight', 8.70, 0.30, 8.82, 'pass', '-3 hours'],
+    [4, 'weight', 64.00, 1.50, 63.40, 'pass', '-2 hours'],
+] as [$pid, $char, $nom, $tol, $meas, $res, $when]) {
+    $stmt->execute([$pid, $char, $nom, $tol, $meas, $res,
+        (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
+}
+
+// CAPA hibajegyek
+$stmt = $pdo->prepare(
+    'INSERT INTO capa_tickets (code, title, product_id, severity, owner, due_date, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ([
+    ['CAPA-2026-041', 'Sorja növekedés a burkolat A-nál', 1, 'high', 'Minőség Mária', '+5 days', 'investigating'],
+    ['CAPA-2026-042', 'Méreteltérés csatlakozóház B-nél', 2, 'medium', 'Operátor Ottó', '+12 days', 'open'],
+    ['CAPA-2026-038', 'Beégés nyomok fogaskerék C-nél', 3, 'low', 'Minőség Mária', '-2 days', 'closed'],
+] as [$code, $title, $pid, $sev, $owner, $due, $status]) {
+    $stmt->execute([$code, $title, $pid, $sev, $owner, $today->modify($due)->format('Y-m-d'), $status]);
 }
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";

@@ -184,6 +184,36 @@ final class Data
         )->fetchAll();
     }
 
+    public static function measurements(PDO $db): array
+    {
+        return $db->query(
+            'SELECT m.*, p.name AS product_name FROM measurements m
+             JOIN products p ON p.id = m.product_id
+             ORDER BY m.measured_at DESC'
+        )->fetchAll();
+    }
+
+    public static function capaTickets(PDO $db): array
+    {
+        return $db->query(
+            'SELECT c.*, p.name AS product_name FROM capa_tickets c
+             LEFT JOIN products p ON p.id = c.product_id
+             ORDER BY FIELD(c.status, \'open\', \'investigating\', \'closed\'), c.due_date'
+        )->fetchAll();
+    }
+
+    public static function createCapa(PDO $db, string $title, ?int $productId, string $severity, string $owner, ?string $due): string
+    {
+        $code = 'CAPA-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
+        $stmt = $db->prepare(
+            'INSERT INTO capa_tickets (code, title, product_id, severity, owner, due_date, status)
+             VALUES (:code, :title, :product, :severity, :owner, :due, :status)'
+        );
+        $stmt->execute(['code' => $code, 'title' => $title, 'product' => $productId,
+                        'severity' => $severity, 'owner' => $owner, 'due' => $due, 'status' => 'open']);
+        return $code;
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');

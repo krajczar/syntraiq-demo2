@@ -14,9 +14,10 @@ final class View
             ['tools', '/tools.php', 'common.nav.tools', '⬢'],
             ['products', '/products.php', 'common.nav.products', '▤'],
             ['production', '/production.php', 'common.nav.production', '▣'],
+            ['quality', '/quality.php', 'common.nav.quality', '✓'],
             ['orders', '/orders.php', 'common.nav.orders', '☰'],
         ];
-        $soon = ['common.nav.quality', 'common.nav.maintenance', 'common.nav.reports', 'common.nav.settings'];
+        $soon = ['common.nav.maintenance', 'common.nav.reports', 'common.nav.settings'];
         ?>
 <!DOCTYPE html>
 <html lang="<?= e($lang) ?>">
