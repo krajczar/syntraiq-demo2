@@ -82,4 +82,7 @@ return [
     'common.action.edit' => 'Edit',
     'common.nav.notifications' => 'Notifications',
     'common.unit.kg' => 'kg',
+    'common.csrf.title' => 'Invalid form',
+    'common.csrf.text' => 'The form security check failed. Reload the page and try again.',
+    'common.csrf.back' => 'Back to sign in',
 ];

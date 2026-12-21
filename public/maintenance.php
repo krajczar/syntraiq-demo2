@@ -9,6 +9,7 @@ $notice = null;
 $types = ['preventive', 'corrective', 'inspection'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('maintenance');
     if (isset($_POST['task_id'], $_POST['new_status'])) {
         $newStatus = in_array($_POST['new_status'], ['in_progress', 'done'], true) ? $_POST['new_status'] : null;
@@ -71,6 +72,7 @@ View::header('maintenance.title', 'maintenance');
   <h2><?= t('maintenance.new.title') ?></h2>
   <?php if (Auth::canWrite('maintenance')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <label><?= t('maintenance.field.title') ?>
       <input type="text" name="title" required>
     </label>
@@ -84,7 +86,7 @@ View::header('maintenance.title', 'maintenance');
     <label><?= t('maintenance.field.type') ?>
       <select name="type">
         <?php foreach ($types as $type): ?>
-        <option value="<?= $type ?>"><?= t('maintenance.type.' . $type) ?></option>
+        <option value="<?= e($type) ?>"><?= t('maintenance.type.' . $type) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
@@ -105,7 +107,7 @@ View::header('maintenance.title', 'maintenance');
   <select name="status" aria-label="<?= t('maintenance.filter.status') ?>">
     <option value=""><?= t('maintenance.filter.status') ?>: <?= t('common.action.all') ?></option>
     <?php foreach (['planned', 'in_progress', 'overdue', 'done'] as $s): ?>
-    <option value="<?= $s ?>"<?= $statusFilter === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+    <option value="<?= e($s) ?>"<?= $statusFilter === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
@@ -147,6 +149,7 @@ View::header('maintenance.title', 'maintenance');
           <?php if ($task['status'] === 'planned'): ?>
           <?php if (Auth::canWrite('maintenance')): ?>
 <form method="post" class="inline-form">
+    <?= csrf_field() ?>
             <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
             <button class="btn ghost" type="submit" name="new_status" value="in_progress"><?= t('maintenance.action.start') ?></button>
           </form>
@@ -154,6 +157,7 @@ View::header('maintenance.title', 'maintenance');
           <?php elseif ($task['status'] === 'in_progress'): ?>
           <?php if (Auth::canWrite('maintenance')): ?>
 <form method="post" class="inline-form">
+    <?= csrf_field() ?>
             <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
             <button class="btn ghost" type="submit" name="new_status" value="done"><?= t('maintenance.action.done') ?></button>
           </form>

@@ -38,7 +38,7 @@ View::header('items.title', 'items');
   <select name="category" aria-label="<?= t('items.col.category') ?>">
     <option value=""><?= t('common.action.all') ?></option>
     <?php foreach ($categories as $cat): ?>
-    <option value="<?= $cat ?>"<?= $catFilter === $cat ? ' selected' : '' ?>><?= t('items.category.' . $cat) ?></option>
+    <option value="<?= e($cat) ?>"<?= $catFilter === $cat ? ' selected' : '' ?>><?= t('items.category.' . $cat) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>

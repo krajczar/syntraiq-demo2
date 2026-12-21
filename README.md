@@ -116,3 +116,17 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 
 PDF: műszakjelentés minden szerepkörnek; OEE riport operator kivételével;
 minőségi tanúsítvány admin, quality, manager és viewer szerepkörnek.
+
+## Biztonság
+
+- **CSRF:** minden POST űrlap session-alapú tokent tartalmaz
+  (`csrf_field()` / `csrf_require()` a `src/bootstrap.php`-ban);
+  hibás vagy hiányzó tokennél honosított 403 oldal jelenik meg.
+  A token belépéskor rotálódik.
+- **Kimeneti escape-elés:** minden DB-ből vagy felhasználói
+  bemenetből származó érték `e()` helperen (htmlspecialchars,
+  ENT_QUOTES, UTF-8) megy át, attribútum-kontextusban is. A `t()`
+  fordítófüggvény a paramétereit escape-eli, ezért a `t()` kimenetét
+  nem szabad újra escape-elni (dupla escape-elés).
+- A demó belépés (`demo`/`demo`, szerepkör-gombok) bemutatóra való,
+  éles hitelesítés nincs; éles adatot ne tegyünk a demóra.

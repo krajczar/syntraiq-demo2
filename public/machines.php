@@ -26,7 +26,7 @@ View::help('machines');
   <select name="status" aria-label="<?= t('machines.filter.status') ?>">
     <option value=""><?= t('machines.filter.status') ?>: <?= t('common.action.all') ?></option>
     <?php foreach ($statuses as $s): ?>
-    <option value="<?= $s ?>"<?= $status === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+    <option value="<?= e($s) ?>"<?= $status === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>

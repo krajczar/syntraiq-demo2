@@ -82,4 +82,7 @@ return [
     'common.action.edit' => 'Szerkesztés',
     'common.nav.notifications' => 'Értesítések',
     'common.unit.kg' => 'kg',
+    'common.csrf.title' => 'Érvénytelen űrlap',
+    'common.csrf.text' => 'Az űrlap biztonsági ellenőrzése sikertelen volt. Töltsd újra az oldalt, és próbáld újra.',
+    'common.csrf.back' => 'Vissza a belépéshez',
 ];

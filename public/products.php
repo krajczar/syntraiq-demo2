@@ -9,6 +9,7 @@ $notice = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('products');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -63,6 +64,7 @@ View::header('products.title', 'products');
   <h2><?= $edit ? t('products.edit.title', ['name' => $edit['name']]) : t('products.new.title') ?></h2>
   <?php if (Auth::canWrite('products')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('products.field.code') ?>
       <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" required>

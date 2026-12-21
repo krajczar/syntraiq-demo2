@@ -82,4 +82,7 @@ return [
     'common.action.edit' => 'Bearbeiten',
     'common.nav.notifications' => 'Benachrichtigungen',
     'common.unit.kg' => 'kg',
+    'common.csrf.title' => 'Ungültiges Formular',
+    'common.csrf.text' => 'Die Sicherheitsprüfung des Formulars ist fehlgeschlagen. Laden Sie die Seite neu und versuchen Sie es erneut.',
+    'common.csrf.back' => 'Zurück zur Anmeldung',
 ];

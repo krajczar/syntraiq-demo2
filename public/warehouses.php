@@ -8,6 +8,7 @@ $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('warehouses');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -58,6 +59,7 @@ View::header('warehouses.title', 'warehouses');
   <h2><?= t('warehouses.new.title') ?></h2>
   <?php if (Auth::canWrite('warehouses')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <label><?= t('warehouses.field.code') ?>
       <input type="text" name="code" required>
     </label>

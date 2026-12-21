@@ -9,6 +9,7 @@ $notice = null;
 $languages = I18n::availableLanguages(APP_ROOT . '/lang');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('settings');
     $company = trim((string)($_POST['company_name'] ?? ''));
     $defaultLanguage = in_array($_POST['default_language'] ?? '', $languages, true)
@@ -40,13 +41,14 @@ View::header('settings.title', 'settings');
   <h2><?= t('settings.org.title') ?></h2>
   <?php if (Auth::canWrite('settings')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <label><?= t('settings.field.company') ?>
       <input type="text" name="company_name" value="<?= e($company) ?>" required>
     </label>
     <label><?= t('settings.field.default_language') ?>
       <select name="default_language">
         <?php foreach ($languages as $l): ?>
-        <option value="<?= $l ?>"<?= $defaultLanguage === $l ? ' selected' : '' ?>><?= t('settings.language.' . $l) ?></option>
+        <option value="<?= e($l) ?>"<?= $defaultLanguage === $l ? ' selected' : '' ?>><?= t('settings.language.' . $l) ?></option>
         <?php endforeach; ?>
       </select>
       <small class="muted"><?= t('settings.field.default_language.help') ?></small>

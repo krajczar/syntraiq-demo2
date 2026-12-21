@@ -9,6 +9,7 @@ $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('orders');
     $productId = (int)($_POST['product_id'] ?? 0);
     $qty = (int)($_POST['qty'] ?? 0);
@@ -44,6 +45,7 @@ View::help('orders');
     <h2><?= t('orders.new.title') ?></h2>
     <?php if (Auth::canWrite('orders')): ?>
 <form method="post" id="orderForm" novalidate>
+    <?= csrf_field() ?>
       <label><?= t('orders.field.product') ?>
         <select name="product_id" id="productSelect" required>
           <?php foreach ($products as $p): ?>

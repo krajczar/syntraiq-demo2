@@ -57,6 +57,7 @@ $body = t('emails.' . $selected . '.body', $params[$selected]);
 
 $logFile = APP_ROOT . '/storage/logs/mail.log';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('notifications');
     // Demó: valódi küldés nincs, csak naplózás (storage/logs/mail.log).
     $dir = dirname($logFile);
@@ -78,7 +79,7 @@ View::header('emails.title', 'notifications');
 ?>
 <p class="muted"><?= t('emails.note') ?></p>
 <?php if ($notice): ?>
-<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<p class="notice success" data-toast="<?= e(html_entity_decode($notice, ENT_QUOTES, 'UTF-8')) ?>"><?= $notice ?></p>
 <?php endif; ?>
 
 <section class="card">
@@ -96,11 +97,12 @@ View::header('emails.title', 'notifications');
 <section class="card">
   <h2><?= t('emails.preview.title') ?> — <?= t('emails.' . $selected . '.name') ?></h2>
   <p><strong><?= t('emails.preview.recipient') ?>:</strong> <?= e($recipient) ?></p>
-  <p><strong><?= t('emails.preview.subject') ?>:</strong> <?= e($subject) ?></p>
+  <p><strong><?= t('emails.preview.subject') ?>:</strong> <?= $subject ?></p>
   <p><strong><?= t('emails.preview.body') ?>:</strong></p>
-  <pre style="white-space:pre-wrap;font-family:inherit;background:var(--surface-muted,#f8fafc);border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:12px;"><?= e($body) ?></pre>
+  <pre style="white-space:pre-wrap;font-family:inherit;background:var(--surface-muted,#f8fafc);border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:12px;"><?= $body ?></pre>
   <?php if (Auth::canWrite('notifications')): ?>
 <form method="post" action="/notifications.php?template=<?= e($selected) ?>">
+    <?= csrf_field() ?>
     <button class="btn primary" type="submit"><?= t('emails.action.send_demo') ?></button>
   </form>
 <?php endif; ?>

@@ -10,6 +10,7 @@ $errors = [];
 $created = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('purchase');
     $partnerId = (int)($_POST['partner_id'] ?? 0);
     $itemId = (int)($_POST['item_id'] ?? 0);
@@ -79,6 +80,7 @@ View::header('purchase.title', 'purchase');
   <h2><?= t('purchase.new.title') ?></h2>
   <?php if (Auth::canWrite('purchase')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <label><?= t('purchase.field.supplier') ?>
       <select name="partner_id" required>
         <?php foreach ($partners as $p): ?>
@@ -114,7 +116,7 @@ View::header('purchase.title', 'purchase');
   <select name="status" aria-label="<?= t('purchase.col.status') ?>">
     <option value=""><?= t('common.action.all') ?></option>
     <?php foreach ($statuses as $status): ?>
-    <option value="<?= $status ?>"<?= $statusFilter === $status ? ' selected' : '' ?>><?= t('common.status.' . $status) ?></option>
+    <option value="<?= e($status) ?>"<?= $statusFilter === $status ? ' selected' : '' ?>><?= t('common.status.' . $status) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>

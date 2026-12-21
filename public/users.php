@@ -11,6 +11,7 @@ $languages = I18n::availableLanguages(APP_ROOT . '/lang');
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('users');
     $username = trim((string)($_POST['username'] ?? ''));
     $name = trim((string)($_POST['display_name'] ?? ''));
@@ -63,6 +64,7 @@ View::header('users.title', 'users');
   <h2><?= $edit ? t('users.edit.title', ['name' => $edit['display_name']]) : t('users.new.title') ?></h2>
   <?php if (Auth::canWrite('users')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('users.field.username') ?>
       <input type="text" name="username" value="<?= e($edit['username'] ?? '') ?>" required>
@@ -73,14 +75,14 @@ View::header('users.title', 'users');
     <label><?= t('users.field.role') ?>
       <select name="role">
         <?php foreach ($roles as $r): ?>
-        <option value="<?= $r ?>"<?= ($edit['role'] ?? 'operator') === $r ? ' selected' : '' ?>><?= t('common.role.' . $r) ?></option>
+        <option value="<?= e($r) ?>"<?= ($edit['role'] ?? 'operator') === $r ? ' selected' : '' ?>><?= t('common.role.' . $r) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
     <label><?= t('users.field.language') ?>
       <select name="language">
         <?php foreach ($languages as $l): ?>
-        <option value="<?= $l ?>"<?= ($edit['language'] ?? $orgDefault) === $l ? ' selected' : '' ?>><?= t('users.language.' . $l) ?></option>
+        <option value="<?= e($l) ?>"<?= ($edit['language'] ?? $orgDefault) === $l ? ' selected' : '' ?>><?= t('users.language.' . $l) ?></option>
         <?php endforeach; ?>
       </select>
       <small class="muted"><?= t('users.field.language.help') ?></small>

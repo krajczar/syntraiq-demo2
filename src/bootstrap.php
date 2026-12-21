@@ -68,6 +68,36 @@ function e(?string $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+/** CSRF-token a munkamenetben; belépéskor rotálódik (login.php). */
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
+}
+
+/** Minden POST előtt hívandó: hibás/hiányzó tokennél honosított 403. */
+function csrf_require(): void
+{
+    $sent = (string)($_POST['_csrf'] ?? '');
+    if ($sent === '' || !hash_equals(csrf_token(), $sent)) {
+        http_response_code(403);
+        $title = t('common.csrf.title');
+        echo '<!DOCTYPE html><html lang="' . e($GLOBALS['lang'] ?? 'hu') . '"><head><meta charset="utf-8">'
+            . '<title>' . $title . '</title><link rel="stylesheet" href="/assets/app.css"></head>'
+            . '<body><main class="content"><section class="card"><h1>' . $title . '</h1><p>'
+            . t('common.csrf.text') . '</p><p><a class="btn primary" href="/login.php">'
+            . t('common.csrf.back') . '</a></p></section></main></body></html>';
+        exit;
+    }
+}
+
 function requireLogin(): array
 {
     if (empty($_SESSION['user'])) {

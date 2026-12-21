@@ -9,6 +9,7 @@ $notice = null;
 $reasons = ['flash', 'short_shot', 'dimension', 'burn', 'other'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('production');
     $orderId = (int)($_POST['order_id'] ?? 0);
     $good = max(0, (int)($_POST['good'] ?? 0));
@@ -72,6 +73,7 @@ View::help('production');
     <h2><?= t('production.record.title') ?></h2>
     <?php if (Auth::canWrite('production')): ?>
 <form method="post" novalidate>
+    <?= csrf_field() ?>
       <label><?= t('production.field.order') ?>
         <select name="order_id" required>
           <?php foreach ($orders as $o): ?>
@@ -88,7 +90,7 @@ View::help('production');
       <label><?= t('production.field.reason') ?>
         <select name="reason">
           <?php foreach ($reasons as $r): ?>
-          <option value="<?= $r ?>"><?= t('common.scrap.reason.' . $r) ?></option>
+          <option value="<?= e($r) ?>"><?= t('common.scrap.reason.' . $r) ?></option>
           <?php endforeach; ?>
         </select>
       </label>

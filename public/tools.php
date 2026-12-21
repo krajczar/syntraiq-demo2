@@ -9,6 +9,7 @@ $saved = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $editId > 0) {
+    csrf_require();
     Auth::requireWrite('tools');
     $name = trim((string)($_POST['name'] ?? ''));
     $cavities = (int)($_POST['cavities'] ?? 0);
@@ -63,6 +64,7 @@ View::header('tools.title', 'tools');
   <h2><?= t('tools.edit.title', ['name' => $edit['name']]) ?></h2>
   <?php if (Auth::canWrite('tools')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <input type="hidden" name="id" value="<?= (int)$edit['id'] ?>">
     <label><?= t('tools.field.name') ?>
       <input type="text" name="name" value="<?= e($edit['name']) ?>" required>
@@ -73,7 +75,7 @@ View::header('tools.title', 'tools');
     <label><?= t('tools.field.status') ?>
       <select name="status">
         <?php foreach ($statuses as $s): ?>
-        <option value="<?= $s ?>"<?= $edit['status'] === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+        <option value="<?= e($s) ?>"<?= $edit['status'] === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
@@ -95,7 +97,7 @@ View::header('tools.title', 'tools');
   <select name="status" aria-label="<?= t('tools.filter.status') ?>">
     <option value=""><?= t('tools.filter.status') ?>: <?= t('common.action.all') ?></option>
     <?php foreach ($statuses as $s): ?>
-    <option value="<?= $s ?>"<?= $statusFilter === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+    <option value="<?= e($s) ?>"<?= $statusFilter === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>

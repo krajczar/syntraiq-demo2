@@ -18,6 +18,7 @@ if ($choice !== 'default' && !in_array($choice, $availableLangs, true)) {
 
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     $role = (string)($_POST['role'] ?? '');
     if (in_array($role, ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'], true)) {
         $user = Data::findUser($db, $role);
@@ -29,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($user) {
         session_regenerate_id(true);
+        unset($_SESSION['csrf_token']); // CSRF-token rotálása belépéskor
         $userLang = in_array($user['language'] ?? '', $availableLangs, true)
             ? $user['language']
             : I18n::DEFAULT_LANG;
@@ -71,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </div>
   <?php if ($error): ?><p class="notice error"><?= $error ?></p><?php endif; ?>
   <form method="post">
+    <?= csrf_field() ?>
     <input type="hidden" name="language" value="<?= e($choice) ?>">
     <label><?= t('auth.login.username') ?>
       <input type="text" name="username" autocomplete="username" value="demo" required>
@@ -82,9 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </form>
   <p class="muted small"><?= t('auth.login.demo_hint') ?></p>
   <form method="post" class="role-row">
+    <?= csrf_field() ?>
     <input type="hidden" name="language" value="<?= e($choice) ?>">
     <?php foreach (['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'] as $role): ?>
-    <button class="btn ghost" type="submit" name="role" value="<?= $role ?>"><?= t('common.role.' . $role) ?></button>
+    <button class="btn ghost" type="submit" name="role" value="<?= e($role) ?>"><?= t('common.role.' . $role) ?></button>
     <?php endforeach; ?>
   </form>
 </main>

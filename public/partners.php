@@ -10,6 +10,7 @@ $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $types = ['customer', 'supplier', 'both'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('partners');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -66,6 +67,7 @@ View::header('partners.title', 'partners');
   <h2><?= $edit ? t('partners.edit.title', ['name' => $edit['name']]) : t('partners.new.title') ?></h2>
   <?php if (Auth::canWrite('partners')): ?>
 <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('partners.field.code') ?>
       <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" required>
@@ -76,7 +78,7 @@ View::header('partners.title', 'partners');
     <label><?= t('partners.field.type') ?>
       <select name="type">
         <?php foreach ($types as $type): ?>
-        <option value="<?= $type ?>"<?= ($edit['type'] ?? 'customer') === $type ? ' selected' : '' ?>><?= t('common.status.' . $type) ?></option>
+        <option value="<?= e($type) ?>"<?= ($edit['type'] ?? 'customer') === $type ? ' selected' : '' ?>><?= t('common.status.' . $type) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
@@ -108,7 +110,7 @@ View::header('partners.title', 'partners');
   <select name="type" aria-label="<?= t('partners.field.type') ?>">
     <option value=""><?= t('common.action.all') ?></option>
     <?php foreach ($types as $type): ?>
-    <option value="<?= $type ?>"<?= $typeFilter === $type ? ' selected' : '' ?>><?= t('common.status.' . $type) ?></option>
+    <option value="<?= e($type) ?>"<?= $typeFilter === $type ? ' selected' : '' ?>><?= t('common.status.' . $type) ?></option>
     <?php endforeach; ?>
   </select>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>

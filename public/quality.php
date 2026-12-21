@@ -8,6 +8,7 @@ $errors = [];
 $notice = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
     Auth::requireWrite('quality');
     $title = trim((string)($_POST['title'] ?? ''));
     $productId = (int)($_POST['product_id'] ?? 0) ?: null;
@@ -150,6 +151,7 @@ View::header('quality.title', 'quality');
     <h2><?= t('quality.capa.new') ?></h2>
     <?php if (Auth::canWrite('quality')): ?>
 <form method="post" novalidate>
+    <?= csrf_field() ?>
       <label><?= t('quality.capa.field.title') ?>
         <input type="text" name="title" required>
       </label>
