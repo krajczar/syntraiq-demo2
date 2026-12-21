@@ -1,0 +1,25 @@
+<?php
+// Nyelv: Magyar — állapot: teljes — utolsó módosítás: 2026-12-21
+return [
+    'warehouses.title' => 'Raktárak',
+    'warehouses.new.title' => 'Új raktár',
+    'warehouses.field.code' => 'Kód',
+    'warehouses.field.name' => 'Név',
+    'warehouses.field.location' => 'Hely',
+    'warehouses.field.capacity' => 'Kapacitás (raklaphely)',
+    'warehouses.action.create' => 'Raktár felvétele',
+    'warehouses.created' => 'Raktár felvéve: {code}',
+    'warehouses.error.code' => 'A kód megadása kötelező.',
+    'warehouses.error.name' => 'A név megadása kötelező.',
+    'warehouses.error.duplicate' => 'Ilyen kóddal már van raktár.',
+    'warehouses.col.code' => 'Kód',
+    'warehouses.col.name' => 'Név',
+    'warehouses.col.location' => 'Hely',
+    'warehouses.col.capacity' => 'Kapacitás',
+    'warehouses.col.items' => 'Tárolt cikkek',
+    'warehouses.col.value' => 'Készletérték',
+    'warehouses.capacity.pallets' => '{count} raklaphely',
+    'warehouses.items.count' => ['one' => '{count} cikk', 'other' => '{count} cikk'],
+    'warehouses.empty.title' => 'Nincs raktár',
+    'warehouses.empty.text' => 'Vegyél fel egy raktárt a fenti űrlappal.',
+];

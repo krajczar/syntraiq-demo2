@@ -1,0 +1,25 @@
+<?php
+// Language: Deutsch — status: complete — last modified: 2026-12-21
+return [
+    'warehouses.title' => 'Lager',
+    'warehouses.new.title' => 'Neues Lager',
+    'warehouses.field.code' => 'Code',
+    'warehouses.field.name' => 'Name',
+    'warehouses.field.location' => 'Standort',
+    'warehouses.field.capacity' => 'Kapazität (Palettenplätze)',
+    'warehouses.action.create' => 'Lager anlegen',
+    'warehouses.created' => 'Lager angelegt: {code}',
+    'warehouses.error.code' => 'Der Code ist erforderlich.',
+    'warehouses.error.name' => 'Der Name ist erforderlich.',
+    'warehouses.error.duplicate' => 'Ein Lager mit diesem Code existiert bereits.',
+    'warehouses.col.code' => 'Code',
+    'warehouses.col.name' => 'Name',
+    'warehouses.col.location' => 'Standort',
+    'warehouses.col.capacity' => 'Kapazität',
+    'warehouses.col.items' => 'Gelagerte Artikel',
+    'warehouses.col.value' => 'Bestandswert',
+    'warehouses.capacity.pallets' => '{count} Palettenplätze',
+    'warehouses.items.count' => ['one' => '{count} Artikel', 'other' => '{count} Artikel'],
+    'warehouses.empty.title' => 'Keine Lager',
+    'warehouses.empty.text' => 'Legen Sie ein Lager über das Formular oben an.',
+];

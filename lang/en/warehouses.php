@@ -1,0 +1,25 @@
+<?php
+// Language: English — status: complete — last modified: 2026-12-21
+return [
+    'warehouses.title' => 'Warehouses',
+    'warehouses.new.title' => 'New warehouse',
+    'warehouses.field.code' => 'Code',
+    'warehouses.field.name' => 'Name',
+    'warehouses.field.location' => 'Location',
+    'warehouses.field.capacity' => 'Capacity (pallet places)',
+    'warehouses.action.create' => 'Add warehouse',
+    'warehouses.created' => 'Warehouse added: {code}',
+    'warehouses.error.code' => 'Code is required.',
+    'warehouses.error.name' => 'Name is required.',
+    'warehouses.error.duplicate' => 'A warehouse with this code already exists.',
+    'warehouses.col.code' => 'Code',
+    'warehouses.col.name' => 'Name',
+    'warehouses.col.location' => 'Location',
+    'warehouses.col.capacity' => 'Capacity',
+    'warehouses.col.items' => 'Stored items',
+    'warehouses.col.value' => 'Stock value',
+    'warehouses.capacity.pallets' => '{count} pallet places',
+    'warehouses.items.count' => ['one' => '{count} item', 'other' => '{count} items'],
+    'warehouses.empty.title' => 'No warehouses',
+    'warehouses.empty.text' => 'Add a warehouse using the form above.',
+];
