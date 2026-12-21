@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+
+/** Közös felületi keret: oldalsáv, fejléc, nyelvváltó, sötét mód. */
+final class View
+{
+    public static function header(string $titleKey, string $active): void
+    {
+        global $i18n, $lang;
+        $user = $_SESSION['user'] ?? null;
+        $nav = [
+            ['dashboard', '/', 'common.nav.dashboard', '▦'],
+            ['machines', '/machines.php', 'common.nav.machines', '⚙'],
+            ['orders', '/orders.php', 'common.nav.orders', '☰'],
+        ];
+        $soon = ['common.nav.production', 'common.nav.quality', 'common.nav.maintenance', 'common.nav.reports', 'common.nav.settings'];
+        ?>
+<!DOCTYPE html>
+<html lang="<?= e($lang) ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= t($titleKey) ?> · <?= t('common.app.name') ?></title>
+<link rel="stylesheet" href="/assets/app.css">
+<script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'light';if(localStorage.getItem('sidebar')==='collapsed')document.documentElement.dataset.sidebar='collapsed';</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">S</span>
+      <span class="brand-text"><strong><?= t('common.app.name') ?></strong><small><?= t('common.app.tagline') ?></small></span>
+    </div>
+    <nav aria-label="<?= t('common.nav.label') ?>">
+      <?php foreach ($nav as [$key, $url, $label, $icon]): ?>
+      <a class="nav-item<?= $active === $key ? ' active' : '' ?>" href="<?= e($url) ?>">
+        <span class="nav-icon" aria-hidden="true"><?= $icon ?></span><span class="nav-label"><?= t($label) ?></span>
+      </a>
+      <?php endforeach; ?>
+      <?php foreach ($soon as $label): ?>
+      <span class="nav-item disabled" title="<?= t('common.nav.coming_soon') ?>">
+        <span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label"><?= t($label) ?></span>
+        <span class="soon-badge"><?= t('common.nav.coming_soon') ?></span>
+      </span>
+      <?php endforeach; ?>
+    </nav>
+    <button class="collapse-btn" id="collapseBtn" type="button" aria-label="<?= t('common.nav.collapse') ?>">⇤</button>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="<?= t('common.nav.label') ?>">☰</button>
+      <h1><?= t($titleKey) ?></h1>
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="<?= t('common.lang.label') ?>">
+          <?php foreach (['hu', 'en'] as $code): ?>
+          <a class="<?= $lang === $code ? 'active' : '' ?>" href="?lang=<?= $code ?>"><?= strtoupper($code) ?></a>
+          <?php endforeach; ?>
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="<?= t('common.theme.toggle') ?>">◐</button>
+        <?php if ($user): ?>
+        <span class="user-chip"><?= e($user['display_name']) ?> · <?= t('common.role.' . $user['role']) ?></span>
+        <a class="btn ghost" href="/logout.php"><?= t('common.auth.logout') ?></a>
+        <?php endif; ?>
+      </div>
+    </header>
+    <main class="content">
+        <?php
+    }
+
+    public static function footer(): void
+    {
+        ?>
+    </main>
+    <footer class="footer"><?= t('common.footer.demo') ?></footer>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/app.js"></script>
+</body>
+</html>
+        <?php
+    }
+
+    public static function statusBadge(string $status): string
+    {
+        return '<span class="badge st-' . e($status) . '">' . t('common.status.' . $status) . '</span>';
+    }
+}

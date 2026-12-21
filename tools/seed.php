@@ -1,0 +1,173 @@
+<?php
+declare(strict_types=1);
+/**
+ * Demó adatbázis létrehozása és mintaadat betöltése (visszaállítás is ez).
+ * Használat a szerveren: php tools/seed.php
+ * A táblákat eldobja és újra létrehozza — csak demó környezetben futtasd!
+ */
+if (PHP_SAPI !== 'cli') {
+    exit("Csak parancssorból futtatható.\n");
+}
+define('APP_ROOT', dirname(__DIR__));
+$config = require APP_ROOT . '/config.php';
+$db = $config['db'];
+
+$pdo = new PDO(
+    sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $db['host'], $db['port']),
+    $db['user'],
+    $db['password'],
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+);
+$pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_hungarian_ci");
+$pdo->exec("USE `{$db['name']}`");
+
+$schema = [
+    'DROP TABLE IF EXISTS alerts',
+    'DROP TABLE IF EXISTS oee_history',
+    'DROP TABLE IF EXISTS scrap_reasons',
+    'DROP TABLE IF EXISTS machines',
+    'DROP TABLE IF EXISTS orders',
+    'DROP TABLE IF EXISTS products',
+    'DROP TABLE IF EXISTS users',
+    "CREATE TABLE users (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(50) NOT NULL UNIQUE,
+        display_name VARCHAR(100) NOT NULL,
+        role VARCHAR(30) NOT NULL,
+        password_hash VARCHAR(255) NOT NULL
+    ) ENGINE=InnoDB",
+    "CREATE TABLE products (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        name VARCHAR(150) NOT NULL
+    ) ENGINE=InnoDB",
+    "CREATE TABLE orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        product_id INT NOT NULL,
+        machine_id INT NULL,
+        qty INT NOT NULL,
+        produced INT NOT NULL DEFAULT 0,
+        status VARCHAR(30) NOT NULL DEFAULT 'planned',
+        priority VARCHAR(20) NOT NULL DEFAULT 'normal',
+        due_date DATE NOT NULL,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE machines (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(80) NOT NULL UNIQUE,
+        status VARCHAR(30) NOT NULL DEFAULT 'idle',
+        current_order_id INT NULL,
+        oee DECIMAL(5,1) NOT NULL DEFAULT 0,
+        cycle_time DECIMAL(6,1) NOT NULL DEFAULT 0,
+        shots_today INT NOT NULL DEFAULT 0,
+        FOREIGN KEY (current_order_id) REFERENCES orders(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE alerts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        machine_id INT NULL,
+        message_key VARCHAR(120) NOT NULL,
+        created_at DATETIME NOT NULL,
+        FOREIGN KEY (machine_id) REFERENCES machines(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE oee_history (
+        day DATE PRIMARY KEY,
+        oee DECIMAL(5,1) NOT NULL
+    ) ENGINE=InnoDB",
+    "CREATE TABLE scrap_reasons (
+        reason_key VARCHAR(120) PRIMARY KEY,
+        qty INT NOT NULL
+    ) ENGINE=InnoDB",
+];
+foreach ($schema as $sql) {
+    $pdo->exec($sql);
+}
+
+// Felhasználók — demó jelszó mindenkinél: demo (hash-elve tárolva)
+$hash = password_hash('demo', PASSWORD_DEFAULT);
+$users = [
+    ['demo', 'Demo Felhasználó', 'admin'],
+    ['admin', 'Admin Anna', 'admin'],
+    ['operator', 'Operátor Ottó', 'operator'],
+    ['quality', 'Minőség Mária', 'quality'],
+    ['manager', 'Vezető Viktor', 'manager'],
+];
+$stmt = $pdo->prepare('INSERT INTO users (username, display_name, role, password_hash) VALUES (?, ?, ?, ?)');
+foreach ($users as [$u, $name, $role]) {
+    $stmt->execute([$u, $name, $role, $hash]);
+}
+
+// Termékek (üzemi törzsadat — nem fordítódik)
+$products = [
+    ['P-1001', 'Burkolat A típus'],
+    ['P-1002', 'Csatlakozóház B'],
+    ['P-1003', 'Fogaskerék C'],
+    ['P-1004', 'Tartókonzol D'],
+];
+$stmt = $pdo->prepare('INSERT INTO products (code, name) VALUES (?, ?)');
+foreach ($products as $p) {
+    $stmt->execute($p);
+}
+
+// Rendelések
+$today = new DateTimeImmutable('today');
+$orders = [
+    ['R-2026-101', 1, 12000, 8450, 'in_progress', 'high', '+2 days'],
+    ['R-2026-102', 2, 8000, 3100, 'in_progress', 'normal', '+4 days'],
+    ['R-2026-103', 3, 25000, 0, 'planned', 'normal', '+6 days'],
+    ['R-2026-104', 4, 5000, 5000, 'done', 'low', '-1 days'],
+    ['R-2026-105', 1, 15000, 0, 'planned', 'high', '+9 days'],
+];
+$stmt = $pdo->prepare(
+    'INSERT INTO orders (code, product_id, qty, produced, status, priority, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ($orders as [$code, $pid, $qty, $produced, $status, $prio, $due]) {
+    $stmt->execute([$code, $pid, $qty, $produced, $status, $prio, $today->modify($due)->format('Y-m-d')]);
+}
+
+// Gépek
+$machines = [
+    ['ENGEL 120/1', 'running', 1, 87.4, 24.6, 3120],
+    ['ENGEL 220/1', 'running', 2, 81.2, 38.9, 1985],
+    ['ENGEL 80/2', 'setup', null, 64.8, 19.3, 640],
+    ['DEMAG 100', 'idle', null, 58.1, 27.5, 0],
+];
+$stmt = $pdo->prepare(
+    'INSERT INTO machines (name, status, current_order_id, oee, cycle_time, shots_today) VALUES (?, ?, ?, ?, ?, ?)'
+);
+foreach ($machines as $m) {
+    $stmt->execute($m);
+}
+$pdo->exec('UPDATE orders SET machine_id = 1 WHERE id = 1');
+$pdo->exec('UPDATE orders SET machine_id = 2 WHERE id = 2');
+
+// Figyelmeztetések (kulccsal tárolva, megjelenítés nyelvi fájlból)
+$alerts = [
+    [3, 'common.alert.tool_change_due', '-35 minutes'],
+    [1, 'common.alert.material_low', '-2 hours'],
+    [2, 'common.alert.cycle_drift', '-5 hours'],
+];
+$stmt = $pdo->prepare('INSERT INTO alerts (machine_id, message_key, created_at) VALUES (?, ?, ?)');
+foreach ($alerts as [$mid, $key, $when]) {
+    $stmt->execute([$mid, $key, (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
+}
+
+// OEE elmúlt 7 nap
+$stmt = $pdo->prepare('INSERT INTO oee_history (day, oee) VALUES (?, ?)');
+foreach ([72.1, 75.8, 69.4, 78.2, 80.5, 76.9, 79.3] as $i => $oee) {
+    $stmt->execute([$today->modify('-' . (6 - $i) . ' days')->format('Y-m-d'), $oee]);
+}
+
+// Selejt-Pareto
+$stmt = $pdo->prepare('INSERT INTO scrap_reasons (reason_key, qty) VALUES (?, ?)');
+foreach ([
+    ['common.scrap.reason.flash', 142],
+    ['common.scrap.reason.short_shot', 98],
+    ['common.scrap.reason.dimension', 61],
+    ['common.scrap.reason.burn', 37],
+    ['common.scrap.reason.other', 19],
+] as $row) {
+    $stmt->execute($row);
+}
+
+echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";
