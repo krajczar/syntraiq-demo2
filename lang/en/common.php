@@ -19,6 +19,7 @@ return [
     'common.nav.maintenance' => 'Maintenance',
     'common.nav.reports' => 'Reports',
     'common.nav.settings' => 'Settings',
+    'common.nav.erp' => 'ERP',
     'common.nav.coming_soon' => 'soon',
     'common.nav.collapse' => 'Collapse sidebar',
     'common.lang.label' => 'Choose language',

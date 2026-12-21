@@ -22,6 +22,7 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS settings',
     'DROP TABLE IF EXISTS downtime_reasons',
     'DROP TABLE IF EXISTS machine_oee_history',
     'DROP TABLE IF EXISTS maintenance_tasks',
@@ -146,6 +147,10 @@ $schema = [
     "CREATE TABLE downtime_reasons (
         reason_key VARCHAR(120) PRIMARY KEY,
         minutes INT NOT NULL
+    ) ENGINE=InnoDB",
+    "CREATE TABLE settings (
+        setting_key VARCHAR(80) PRIMARY KEY,
+        setting_value VARCHAR(255) NOT NULL
     ) ENGINE=InnoDB",
     "CREATE TABLE alerts (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -359,6 +364,15 @@ foreach ([
     ['reports.reason.tool_issue', 270],
     ['reports.reason.quality_check', 180],
     ['reports.reason.unplanned_stop', 145],
+] as $row) {
+    $stmt->execute($row);
+}
+
+// Szervezeti alapbeállítások
+$stmt = $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)');
+foreach ([
+    ['company_name', 'Syntraiq MES DEMO'],
+    ['default_language', 'hu'],
 ] as $row) {
     $stmt->execute($row);
 }

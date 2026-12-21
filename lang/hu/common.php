@@ -19,6 +19,7 @@ return [
     'common.nav.maintenance' => 'Karbantartás',
     'common.nav.reports' => 'Riportok',
     'common.nav.settings' => 'Beállítások',
+    'common.nav.erp' => 'ERP',
     'common.nav.coming_soon' => 'hamarosan',
     'common.nav.collapse' => 'Oldalsáv összecsukása',
     'common.lang.label' => 'Nyelv választása',

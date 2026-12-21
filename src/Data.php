@@ -266,6 +266,57 @@ final class Data
         )->fetchAll();
     }
 
+    public static function users(PDO $db): array
+    {
+        return $db->query(
+            'SELECT id, username, display_name, role, language FROM users ORDER BY username'
+        )->fetchAll();
+    }
+
+    public static function createUser(PDO $db, string $username, string $name, string $role, string $language, string $password): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO users (username, display_name, role, language, password_hash)
+             VALUES (:u, :n, :r, :l, :p)'
+        );
+        $stmt->execute(['u' => $username, 'n' => $name, 'r' => $role, 'l' => $language,
+                        'p' => password_hash($password, PASSWORD_DEFAULT)]);
+    }
+
+    public static function updateUser(PDO $db, int $id, string $username, string $name, string $role, string $language, string $password): void
+    {
+        if ($password !== '') {
+            $stmt = $db->prepare(
+                'UPDATE users SET username = :u, display_name = :n, role = :r, language = :l,
+                        password_hash = :p WHERE id = :id'
+            );
+            $stmt->execute(['u' => $username, 'n' => $name, 'r' => $role, 'l' => $language,
+                            'p' => password_hash($password, PASSWORD_DEFAULT), 'id' => $id]);
+        } else {
+            $stmt = $db->prepare(
+                'UPDATE users SET username = :u, display_name = :n, role = :r, language = :l WHERE id = :id'
+            );
+            $stmt->execute(['u' => $username, 'n' => $name, 'r' => $role, 'l' => $language, 'id' => $id]);
+        }
+    }
+
+    public static function setting(PDO $db, string $key, string $default): string
+    {
+        $stmt = $db->prepare('SELECT setting_value FROM settings WHERE setting_key = :k');
+        $stmt->execute(['k' => $key]);
+        $value = $stmt->fetchColumn();
+        return $value === false ? $default : (string)$value;
+    }
+
+    public static function saveSetting(PDO $db, string $key, string $value): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO settings (setting_key, setting_value) VALUES (:k, :v)
+             ON DUPLICATE KEY UPDATE setting_value = :v'
+        );
+        $stmt->execute(['k' => $key, 'v' => $value]);
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');
