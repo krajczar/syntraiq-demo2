@@ -21,7 +21,37 @@ session_start([
 ]);
 
 $langDir = APP_ROOT . '/lang';
-$lang = I18n::detect($langDir);
+
+/**
+ * Nyelvválasztás szabálya (Jenő kérése, 2026-12-21):
+ * - Nyelvet csak a belépőoldalon lehet választani; bejelentkezve a
+ *   felületen nincs nyelvváltó, és a ?lang= paraméter sem vált nyelvet.
+ * - A belépőoldali választó alapértéke „Alapértelmezett”: ilyenkor a
+ *   felhasználóhoz rögzített alapértelmezett nyelv (users.language)
+ *   érvényesül. Ha a felhasználó nyelvet választ (Magyar/English),
+ *   az lesz a munkamenet nyelve.
+ * - A választott nyelv a munkamenetben rögzül ($_SESSION['lang']),
+ *   kilépésig nem változik.
+ * - Belépés előtt a belépőoldal a kiválasztott nyelven jelenik meg;
+ *   „Alapértelmezett” esetén a böngésző nyelvén (ennek hiányában magyarul),
+ *   mert a felhasználó alapértelmezett nyelve csak belépéskor derül ki.
+ */
+if (!empty($_SESSION['user'])) {
+    // Bejelentkezve: a belépéskor rögzített munkamenet-nyelv dönt.
+    $lang = I18n::isAvailable($langDir, $_SESSION['lang'] ?? null)
+        ? $_SESSION['lang']
+        : (I18n::isAvailable($langDir, $_SESSION['user']['language'] ?? null)
+            ? $_SESSION['user']['language']
+            : I18n::DEFAULT_LANG);
+    $_SESSION['lang'] = $lang;
+} else {
+    // Belépés előtt: a belépőoldali előválasztás (?lang=hu|en) csak a
+    // belépőoldal megjelenítését állítja; „default”/hiány esetén böngészőnyelv.
+    $preselect = $_GET['lang'] ?? null;
+    $lang = I18n::isAvailable($langDir, $preselect)
+        ? $preselect
+        : I18n::browserLanguage($langDir);
+}
 $i18n = new I18n($lang, $langDir, APP_ROOT . '/storage/logs/missing-lang.log');
 $fmt = new Format($lang);
 $db = Data::connect($config['db']);

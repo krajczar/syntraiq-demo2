@@ -43,21 +43,20 @@ final class I18n
         return $langs;
     }
 
-    /** Nyelvválasztás: ?lang= > cookie > Accept-Language > alapértelmezés. */
-    public static function detect(string $langDir): string
+    /** Érvényes-e a nyelvkód (van-e hozzá nyelvi csomag)? */
+    public static function isAvailable(string $langDir, mixed $code): bool
+    {
+        return is_string($code) && in_array($code, self::availableLanguages($langDir), true);
+    }
+
+    /**
+     * Böngésző nyelve (Accept-Language), ennek hiányában az alapértelmezés.
+     * Csak a belépőoldal megjelenítéséhez használjuk, amikor a felhasználó
+     * még nem választott nyelvet; a munkamenet nyelvét a belépés rögzíti.
+     */
+    public static function browserLanguage(string $langDir): string
     {
         $available = self::availableLanguages($langDir);
-        $requested = $_GET['lang'] ?? $_COOKIE['lang'] ?? null;
-        if (is_string($requested) && in_array($requested, $available, true)) {
-            if (isset($_GET['lang'])) {
-                setcookie('lang', $requested, [
-                    'expires' => time() + 365 * 86400,
-                    'path' => '/',
-                    'samesite' => 'Lax',
-                ]);
-            }
-            return $requested;
-        }
         $accept = $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '';
         foreach (explode(',', $accept) as $part) {
             $code = strtolower(substr(trim($part), 0, 2));

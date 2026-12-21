@@ -20,6 +20,22 @@ Natív PHP (8.4), MariaDB, nginx + PHP-FPM, Vanilla JS. Keretrendszer nélkül.
   kulcsokkal — kódmódosítás nem kell.
 - Ellenőrzés: `php tools/check-lang.php` (hiányzó kulcsnál hibára bukik).
 
+### Nyelvválasztás szabálya
+
+Nyelvet **csak belépéskor** lehet választani; bejelentkezve a felületen
+nincs nyelvváltó, és a `?lang=` paraméter sem vált nyelvet.
+
+- A belépőoldali választó alapértéke **„Alapértelmezett”**: ilyenkor a
+  felhasználóhoz rögzített alapértelmezett nyelv (`users.language`,
+  felhasználó felvételekor állítható) lesz a munkamenet nyelve.
+- Ha a felhasználó a belépőoldalon nyelvet választ (Magyar/English),
+  az felülírja az alapértelmezettet, és a belépőoldal is azon a nyelven
+  jelenik meg.
+- „Alapértelmezett” esetén a belépőoldal a böngésző nyelvén jelenik meg
+  (ennek hiányában magyarul), mert a felhasználó nyelve csak belépéskor
+  derül ki.
+- A választott nyelv a munkamenetben rögzül, kilépésig nem változik.
+
 **Biztonság:** a nyelvi fájl futtatható kód, ezért csak megbízható
 forrásból származó fordítás kerülhet bele; külső fordítást átnézés nélkül
 nem szabad élesíteni.

@@ -7,6 +7,15 @@ if (!empty($_SESSION['user'])) {
     exit;
 }
 
+// Nyelvválasztás csak itt, belépéskor. A választó értéke:
+// 'default' = a felhasználó alapértelmezett nyelve (users.language),
+// 'hu'/'en' = kifejezett választás, ez lesz a munkamenet nyelve.
+$availableLangs = I18n::availableLanguages(APP_ROOT . '/lang');
+$choice = (string)($_POST['language'] ?? $_GET['lang'] ?? 'default');
+if ($choice !== 'default' && !in_array($choice, $availableLangs, true)) {
+    $choice = 'default';
+}
+
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = (string)($_POST['role'] ?? '');
@@ -20,11 +29,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($user) {
         session_regenerate_id(true);
+        $userLang = in_array($user['language'] ?? '', $availableLangs, true)
+            ? $user['language']
+            : I18n::DEFAULT_LANG;
         $_SESSION['user'] = [
             'username' => $user['username'],
             'display_name' => $user['display_name'],
             'role' => $user['role'],
+            'language' => $userLang,
         ];
+        // Kifejezett választás felülírja a felhasználó alapértelmezett nyelvét.
+        $_SESSION['lang'] = $choice !== 'default' ? $choice : $userLang;
         header('Location: /');
         exit;
     }
@@ -48,13 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </div>
   <h1><?= t('auth.login.title') ?></h1>
   <p class="muted"><?= t('auth.login.subtitle') ?></p>
-  <div class="lang-switch center" role="group" aria-label="<?= t('common.lang.label') ?>">
-    <?php foreach (['hu', 'en'] as $code): ?>
-    <a class="<?= $lang === $code ? 'active' : '' ?>" href="?lang=<?= $code ?>"><?= strtoupper($code) ?></a>
+  <div class="lang-switch center" role="group" aria-label="<?= t('auth.login.language') ?>">
+    <a class="<?= $choice === 'default' ? 'active' : '' ?>" href="?lang=default"><?= t('auth.login.language_default') ?></a>
+    <?php foreach ($availableLangs as $code): ?>
+    <a class="<?= $choice === $code ? 'active' : '' ?>" href="?lang=<?= e($code) ?>"><?= t('auth.login.language_name.' . $code) ?></a>
     <?php endforeach; ?>
   </div>
   <?php if ($error): ?><p class="notice error"><?= $error ?></p><?php endif; ?>
   <form method="post">
+    <input type="hidden" name="language" value="<?= e($choice) ?>">
     <label><?= t('auth.login.username') ?>
       <input type="text" name="username" autocomplete="username" value="demo" required>
     </label>
@@ -65,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </form>
   <p class="muted small"><?= t('auth.login.demo_hint') ?></p>
   <form method="post" class="role-row">
+    <input type="hidden" name="language" value="<?= e($choice) ?>">
     <?php foreach (['admin', 'operator', 'quality', 'manager'] as $role): ?>
     <button class="btn ghost" type="submit" name="role" value="<?= $role ?>"><?= t('common.role.' . $role) ?></button>
     <?php endforeach; ?>

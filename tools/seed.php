@@ -34,6 +34,7 @@ $schema = [
         username VARCHAR(50) NOT NULL UNIQUE,
         display_name VARCHAR(100) NOT NULL,
         role VARCHAR(30) NOT NULL,
+        language VARCHAR(5) NOT NULL DEFAULT 'hu',
         password_hash VARCHAR(255) NOT NULL
     ) ENGINE=InnoDB",
     "CREATE TABLE products (
@@ -83,18 +84,21 @@ foreach ($schema as $sql) {
     $pdo->exec($sql);
 }
 
-// Felhasználók — demó jelszó mindenkinél: demo (hash-elve tárolva)
+// Felhasználók — demó jelszó mindenkinél: demo (hash-elve tárolva).
+// Az alapértelmezett nyelv felhasználónként rögzített (users.language):
+// belépéskor „Alapértelmezett” választással ez érvényesül. A quality
+// felhasználó angol alapértelmezésű, a szabály bizonyítására.
 $hash = password_hash('demo', PASSWORD_DEFAULT);
 $users = [
-    ['demo', 'Demo Felhasználó', 'admin'],
-    ['admin', 'Admin Anna', 'admin'],
-    ['operator', 'Operátor Ottó', 'operator'],
-    ['quality', 'Minőség Mária', 'quality'],
-    ['manager', 'Vezető Viktor', 'manager'],
+    ['demo', 'Demo Felhasználó', 'admin', 'hu'],
+    ['admin', 'Admin Anna', 'admin', 'hu'],
+    ['operator', 'Operátor Ottó', 'operator', 'hu'],
+    ['quality', 'Minőség Mária', 'quality', 'en'],
+    ['manager', 'Vezető Viktor', 'manager', 'hu'],
 ];
-$stmt = $pdo->prepare('INSERT INTO users (username, display_name, role, password_hash) VALUES (?, ?, ?, ?)');
-foreach ($users as [$u, $name, $role]) {
-    $stmt->execute([$u, $name, $role, $hash]);
+$stmt = $pdo->prepare('INSERT INTO users (username, display_name, role, language, password_hash) VALUES (?, ?, ?, ?, ?)');
+foreach ($users as [$u, $name, $role, $language]) {
+    $stmt->execute([$u, $name, $role, $language, $hash]);
 }
 
 // Termékek (üzemi törzsadat — nem fordítódik)

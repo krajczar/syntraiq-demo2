@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Közös felületi keret: oldalsáv, fejléc, nyelvváltó, sötét mód. */
+/** Közös felületi keret: oldalsáv, fejléc, sötét mód. Nyelvváltó nincs: nyelvet csak belépéskor lehet választani. */
 final class View
 {
     public static function header(string $titleKey, string $active): void
@@ -51,11 +51,6 @@ final class View
       <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="<?= t('common.nav.label') ?>">☰</button>
       <h1><?= t($titleKey) ?></h1>
       <div class="topbar-actions">
-        <div class="lang-switch" role="group" aria-label="<?= t('common.lang.label') ?>">
-          <?php foreach (['hu', 'en'] as $code): ?>
-          <a class="<?= $lang === $code ? 'active' : '' ?>" href="?lang=<?= $code ?>"><?= strtoupper($code) ?></a>
-          <?php endforeach; ?>
-        </div>
         <button class="icon-btn" id="themeBtn" type="button" aria-label="<?= t('common.theme.toggle') ?>">◐</button>
         <?php if ($user): ?>
         <span class="user-chip"><?= e($user['display_name']) ?> · <?= t('common.role.' . $user['role']) ?></span>

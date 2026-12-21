@@ -8,4 +8,8 @@ return [
     'auth.login.submit' => 'Log in',
     'auth.login.demo_hint' => 'Demo login: demo / demo — or pick a role with one click:',
     'auth.login.error' => 'Invalid username or password.',
+    'auth.login.language' => 'Language',
+    'auth.login.language_default' => 'Default',
+    'auth.login.language_name.hu' => 'Magyar',
+    'auth.login.language_name.en' => 'English',
 ];
