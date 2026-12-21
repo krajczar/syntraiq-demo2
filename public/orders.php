@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $orders = Data::orders($db);
 
 View::header('orders.title', 'orders');
+View::help('orders');
 ?>
 <?php if ($created): ?>
 <p class="notice success" data-toast="<?= t('orders.created', ['code' => $created]) ?>"><?= t('orders.created', ['code' => $created]) ?></p>

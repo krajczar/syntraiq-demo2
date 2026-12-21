@@ -29,6 +29,7 @@ $orders = array_values(array_filter(Data::orders($db), fn($o) => $o['status'] !=
 $recent = Data::recentProduction($db);
 
 View::header('production.title', 'production');
+View::help('production');
 ?>
 <p class="muted"><?= t('production.subtitle') ?></p>
 <?php if ($notice): ?>

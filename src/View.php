@@ -84,6 +84,18 @@ final class View
         <?php
     }
 
+    /** Rövid képernyő-súgó a fő képernyőkhöz (nyelvi fájlból). */
+    public static function help(string $screen): void
+    {
+        ?>
+<details class="card help">
+  <summary><?= t('help.toggle') ?></summary>
+  <h2><?= t('help.' . $screen . '.title') ?></h2>
+  <p><?= t('help.' . $screen . '.text') ?></p>
+</details>
+        <?php
+    }
+
     public static function statusBadge(string $status): string
     {
         return '<span class="badge st-' . e($status) . '">' . t('common.status.' . $status) . '</span>';

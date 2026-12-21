@@ -169,3 +169,7 @@ html[data-theme="dark"] .badge.st-closed{background:#123c29;color:#7fe0b2}
 .badge.st-overdue{background:#fbe0e0;color:#9c2323}
 html[data-theme="dark"] .badge.st-overdue{background:#471b1b;color:#ffb3b3}
 .inline-form{display:inline}
+
+.help summary{cursor:pointer;font-weight:650;color:var(--blue-dark)}
+html[data-theme="dark"] .help summary{color:#bcdcfb}
+.help h2{margin-top:1rem}

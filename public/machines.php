@@ -18,6 +18,7 @@ $filtered = array_values(array_filter($machines, function ($m) use ($q, $status)
 $statuses = ['running', 'idle', 'setup', 'maintenance'];
 
 View::header('machines.title', 'machines');
+View::help('machines');
 ?>
 <form class="toolbar" method="get" role="search">
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="<?= t('machines.search.placeholder') ?>" aria-label="<?= t('common.action.search') ?>">

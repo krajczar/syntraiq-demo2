@@ -1,0 +1,13 @@
+<?php
+// Nyelv: Magyar — állapot: teljes — utolsó módosítás: 2026-12-21
+return [
+    'help.toggle' => 'Súgó ehhez a képernyőhöz',
+    'help.dashboard.title' => 'Vezérlőpult — súgó',
+    'help.dashboard.text' => 'A vezérlőpult egy pillantásra mutatja az üzem állapotát: átlagos OEE, termelő gépek, gyártásban lévő rendelések és selejtarány. A gépállapotok és figyelmeztetések a sürgős teendőket jelzik, a diagramok az elmúlt 7 nap OEE-jét és a selejt okait mutatják.',
+    'help.machines.title' => 'Gépek — súgó',
+    'help.machines.text' => 'A géplista minden fröccsöntő gép állapotát, aktuális termékét és rendelését, OEE-jét, ciklusidejét és mai löketszámát mutatja. Kereséssel és állapot-szűrővel szűkíthető a lista.',
+    'help.orders.title' => 'Rendelések — súgó',
+    'help.orders.text' => 'Itt hozhatsz létre új gyártási rendelést termék, mennyiség, határidő és prioritás megadásával. A lista a rendelések előrehaladását, a hozzárendelt gépet és a hátralévő mennyiséget mutatja.',
+    'help.production.title' => 'Gyártótér — súgó',
+    'help.production.text' => 'A gyártótér gépenként mutatja a futó rendelést, a terméket, a szerszámot és a haladást. A rögzítő űrlappal jó darab és selejt rögzíthető; a rendelés előrehaladása és a selejt-Pareto azonnal frissül.',
+];

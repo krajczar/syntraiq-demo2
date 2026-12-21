@@ -16,6 +16,7 @@ $scrapRate = 2.4;
 $maxScrap = $scrap ? max(array_column($scrap, 'qty')) : 1;
 
 View::header('dashboard.title', 'dashboard');
+View::help('dashboard');
 ?>
 <section class="kpi-grid">
   <article class="card kpi">
