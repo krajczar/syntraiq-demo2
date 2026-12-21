@@ -21,7 +21,15 @@ final class View
             ['settings', '/settings.php', 'common.nav.settings', '⚙'],
             ['orders', '/orders.php', 'common.nav.orders', '☰'],
         ];
-        $soon = ['common.nav.erp'];
+        // ERP szekció: csak a kész modulok jelennek meg (fájl létezése alapján).
+        $erpNav = array_values(array_filter([
+            ['erp', '/erp.php', 'common.nav.erp_overview', '◆'],
+            ['partners', '/partners.php', 'common.nav.partners', '☻'],
+            ['items', '/items.php', 'common.nav.items', '▦'],
+            ['warehouses', '/warehouses.php', 'common.nav.warehouses', '⌂'],
+            ['purchase', '/purchase.php', 'common.nav.purchase', '⇥'],
+            ['sales', '/sales.php', 'common.nav.sales', '⇤'],
+        ], fn($item) => is_file(APP_ROOT . '/public' . $item[1])));
         ?>
 <!DOCTYPE html>
 <html lang="<?= e($lang) ?>">
@@ -45,12 +53,14 @@ final class View
         <span class="nav-icon" aria-hidden="true"><?= $icon ?></span><span class="nav-label"><?= t($label) ?></span>
       </a>
       <?php endforeach; ?>
-      <?php foreach ($soon as $label): ?>
-      <span class="nav-item disabled" title="<?= t('common.nav.coming_soon') ?>">
-        <span class="nav-icon" aria-hidden="true">◇</span><span class="nav-label"><?= t($label) ?></span>
-        <span class="soon-badge"><?= t('common.nav.coming_soon') ?></span>
-      </span>
+      <?php if ($erpNav): ?>
+      <span class="nav-section"><?= t('common.nav.erp') ?></span>
+      <?php foreach ($erpNav as [$key, $url, $label, $icon]): ?>
+      <a class="nav-item<?= $active === $key ? ' active' : '' ?>" href="<?= e($url) ?>">
+        <span class="nav-icon" aria-hidden="true"><?= $icon ?></span><span class="nav-label"><?= t($label) ?></span>
+      </a>
       <?php endforeach; ?>
+      <?php endif; ?>
     </nav>
     <button class="collapse-btn" id="collapseBtn" type="button" aria-label="<?= t('common.nav.collapse') ?>">⇤</button>
   </aside>

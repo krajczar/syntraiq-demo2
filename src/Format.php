@@ -45,6 +45,13 @@ final class Format
         return number_format((float)$value, $decimals, $decimal, $thousands);
     }
 
+    /** Pénzösszeg euróban: hu/de 1.234,56 € — en €1,234.56 */
+    public function money(float|int $value): string
+    {
+        $amount = $this->number((float)$value, 2);
+        return $this->lang === 'en' ? '€' . $amount : $amount . ' €';
+    }
+
     public function percent(float $value, int $decimals = 1): string
     {
         // Németül a százalékjel elé szóköz kerül: 78,5 %

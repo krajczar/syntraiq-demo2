@@ -22,6 +22,13 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS sales_orders',
+    'DROP TABLE IF EXISTS purchase_orders',
+    'DROP TABLE IF EXISTS stock_movements',
+    'DROP TABLE IF EXISTS stock',
+    'DROP TABLE IF EXISTS items',
+    'DROP TABLE IF EXISTS warehouses',
+    'DROP TABLE IF EXISTS partners',
     'DROP TABLE IF EXISTS settings',
     'DROP TABLE IF EXISTS downtime_reasons',
     'DROP TABLE IF EXISTS machine_oee_history',
@@ -166,6 +173,84 @@ $schema = [
     "CREATE TABLE scrap_reasons (
         reason_key VARCHAR(120) PRIMARY KEY,
         qty INT NOT NULL
+    ) ENGINE=InnoDB",
+    // --- ERP (második kör) ---
+    "CREATE TABLE partners (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        name VARCHAR(150) NOT NULL,
+        type VARCHAR(20) NOT NULL DEFAULT 'customer',
+        contact VARCHAR(100) NOT NULL DEFAULT '',
+        email VARCHAR(120) NOT NULL DEFAULT '',
+        phone VARCHAR(40) NOT NULL DEFAULT '',
+        city VARCHAR(80) NOT NULL DEFAULT '',
+        payment_terms INT NOT NULL DEFAULT 30
+    ) ENGINE=InnoDB",
+    "CREATE TABLE warehouses (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        name VARCHAR(120) NOT NULL,
+        location VARCHAR(120) NOT NULL DEFAULT '',
+        capacity_pallets INT NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB",
+    "CREATE TABLE items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        name VARCHAR(150) NOT NULL,
+        category VARCHAR(30) NOT NULL DEFAULT 'raw_material',
+        unit VARCHAR(10) NOT NULL DEFAULT 'kg',
+        product_id INT NULL,
+        min_stock DECIMAL(12,2) NOT NULL DEFAULT 0,
+        unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE stock (
+        item_id INT NOT NULL,
+        warehouse_id INT NOT NULL,
+        qty DECIMAL(12,2) NOT NULL DEFAULT 0,
+        PRIMARY KEY (item_id, warehouse_id),
+        FOREIGN KEY (item_id) REFERENCES items(id),
+        FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE stock_movements (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        item_id INT NOT NULL,
+        warehouse_id INT NOT NULL,
+        qty DECIMAL(12,2) NOT NULL,
+        type VARCHAR(20) NOT NULL DEFAULT 'receipt',
+        ref VARCHAR(60) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (item_id) REFERENCES items(id),
+        FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE purchase_orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        partner_id INT NOT NULL,
+        item_id INT NOT NULL,
+        qty DECIMAL(12,2) NOT NULL,
+        received DECIMAL(12,2) NOT NULL DEFAULT 0,
+        unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+        status VARCHAR(30) NOT NULL DEFAULT 'ordered',
+        ordered_date DATE NOT NULL,
+        due_date DATE NOT NULL,
+        FOREIGN KEY (partner_id) REFERENCES partners(id),
+        FOREIGN KEY (item_id) REFERENCES items(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE sales_orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        code VARCHAR(30) NOT NULL UNIQUE,
+        partner_id INT NOT NULL,
+        product_id INT NOT NULL,
+        production_order_id INT NULL,
+        qty INT NOT NULL,
+        delivered INT NOT NULL DEFAULT 0,
+        unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+        status VARCHAR(30) NOT NULL DEFAULT 'confirmed',
+        due_date DATE NOT NULL,
+        FOREIGN KEY (partner_id) REFERENCES partners(id),
+        FOREIGN KEY (product_id) REFERENCES products(id),
+        FOREIGN KEY (production_order_id) REFERENCES orders(id)
     ) ENGINE=InnoDB",
 ];
 foreach ($schema as $sql) {
@@ -377,4 +462,119 @@ foreach ([
     $stmt->execute($row);
 }
 
-echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt.\n";
+// --- ERP mintaadat ---
+// Partnerek (üzemi törzsadat — a nevek nem fordítódnak)
+$partners = [
+    ['V-001', 'AutoPlast Kft.', 'customer', 'Nagy Péter', 'peter.nagy@autoplast.example', '+36 30 555 0101', 'Győr', 30],
+    ['V-002', 'ElectroHouse Zrt.', 'customer', 'Kiss Anna', 'anna.kiss@electrohouse.example', '+36 20 555 0102', 'Budapest', 45],
+    ['V-003', 'MedTech GmbH', 'customer', 'Julia Weber', 'j.weber@medtech.example', '+49 89 555 0103', 'München', 30],
+    ['B-001', 'PolimerTrade Kft.', 'supplier', 'Szabó Gábor', 'gabor.szabo@polimertrade.example', '+36 30 555 0201', 'Tiszaújváros', 30],
+    ['B-002', 'GranulatPro s.r.o.', 'supplier', 'Tomáš Novák', 't.novak@granulatpro.example', '+421 2 555 0202', 'Bratislava', 14],
+    ['B-003', 'PackBox Kft.', 'supplier', 'Tóth Réka', 'reka.toth@packbox.example', '+36 70 555 0203', 'Székesfehérvár', 30],
+    ['VB-001', 'Recycling Center Kft.', 'both', 'Farkas László', 'laszlo.farkas@recycling.example', '+36 30 555 0301', 'Miskolc', 21],
+];
+$stmt = $pdo->prepare(
+    'INSERT INTO partners (code, name, type, contact, email, phone, city, payment_terms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ($partners as $p) {
+    $stmt->execute($p);
+}
+
+// Raktárak
+$warehouses = [
+    ['RA-01', 'Alapanyag raktár', 'A csarnok', 420],
+    ['RA-02', 'Készáru raktár', 'B csarnok', 650],
+    ['RA-03', 'Csomagolóanyag raktár', 'B csarnok, galéria', 180],
+];
+$stmt = $pdo->prepare('INSERT INTO warehouses (code, name, location, capacity_pallets) VALUES (?, ?, ?, ?)');
+foreach ($warehouses as $w) {
+    $stmt->execute($w);
+}
+
+// Cikkek: alapanyagok a termékek anyagához, csomagolóanyag, késztermékek
+$items = [
+    ['A-1001', 'PP homopolimer granulátum', 'raw_material', 'kg', null, 2000, 1.85],
+    ['A-1002', 'PA6 GF30 granulátum', 'raw_material', 'kg', null, 800, 3.40],
+    ['A-1003', 'POM granulátum', 'raw_material', 'kg', null, 500, 2.95],
+    ['A-1004', 'ABS granulátum', 'raw_material', 'kg', null, 600, 2.60],
+    ['A-2001', 'Fekete mesterkeverék', 'raw_material', 'kg', null, 150, 4.20],
+    ['C-3001', 'Kartondoboz 600x400', 'packaging', 'pcs', null, 1000, 0.85],
+    ['C-3002', 'PE zsák 50 l', 'packaging', 'pcs', null, 500, 0.22],
+    ['C-3003', 'Raklap EUR', 'packaging', 'pcs', null, 200, 9.50],
+    ['K-1001', 'Burkolat A típus (késztermék)', 'finished', 'pcs', 1, 3000, 1.45],
+    ['K-1002', 'Csatlakozóház B (késztermék)', 'finished', 'pcs', 2, 2000, 0.92],
+    ['K-1003', 'Fogaskerék C (késztermék)', 'finished', 'pcs', 3, 5000, 0.68],
+    ['K-1004', 'Tartókonzol D (késztermék)', 'finished', 'pcs', 4, 1000, 2.30],
+];
+$stmt = $pdo->prepare(
+    'INSERT INTO items (code, name, category, unit, product_id, min_stock, unit_price) VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ($items as $i) {
+    $stmt->execute($i);
+}
+
+// Készletek raktáranként (néhány cikk minimum alatt, a jelölés bemutatására)
+$stock = [
+    [1, 1, 8450], [2, 1, 620], [3, 1, 1180], [4, 1, 940], [5, 1, 96],
+    [6, 3, 4200], [7, 3, 860], [8, 2, 145], [8, 3, 60],
+    [9, 2, 9200], [10, 2, 3400], [11, 2, 4100], [12, 2, 1750],
+];
+$stmt = $pdo->prepare('INSERT INTO stock (item_id, warehouse_id, qty) VALUES (?, ?, ?)');
+foreach ($stock as $s) {
+    $stmt->execute($s);
+}
+
+// Készletmozgások
+$stmt = $pdo->prepare(
+    'INSERT INTO stock_movements (item_id, warehouse_id, qty, type, ref, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+);
+foreach ([
+    [1, 1, 5000, 'receipt', 'BE-2026-118', '-6 days'],
+    [1, 1, -1240, 'issue', 'R-2026-101', '-2 days'],
+    [2, 1, 1000, 'receipt', 'BE-2026-121', '-4 days'],
+    [2, 1, -380, 'issue', 'R-2026-102', '-1 days'],
+    [9, 2, 8450, 'production', 'R-2026-101', '-1 days'],
+    [10, 2, 3100, 'production', 'R-2026-102', '-12 hours'],
+    [6, 3, -320, 'issue', 'SZ-2026-077', '-3 hours'],
+    [5, 1, -54, 'issue', 'R-2026-101', '-5 hours'],
+    [8, 2, 80, 'receipt', 'BE-2026-124', '-8 hours'],
+] as [$item, $wh, $qty, $type, $ref, $when]) {
+    $stmt->execute([$item, $wh, $qty, $type, $ref,
+        (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
+}
+
+// Beszerzési rendelések
+$stmt = $pdo->prepare(
+    'INSERT INTO purchase_orders (code, partner_id, item_id, qty, received, unit_price, status, ordered_date, due_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ([
+    ['BE-2026-118', 4, 1, 5000, 5000, 1.82, 'received', '-12 days', '-6 days'],
+    ['BE-2026-121', 5, 2, 1000, 1000, 3.35, 'received', '-9 days', '-4 days'],
+    ['BE-2026-125', 4, 5, 300, 0, 4.15, 'ordered', '-1 days', '+4 days'],
+    ['BE-2026-126', 6, 6, 6000, 2500, 0.82, 'partially_received', '-5 days', '+2 days'],
+    ['BE-2026-127', 5, 3, 800, 0, 2.90, 'ordered', 'today', '+7 days'],
+    ['BE-2026-128', 4, 4, 1200, 0, 2.55, 'draft', 'today', '+10 days'],
+] as [$code, $partner, $item, $qty, $received, $price, $status, $ordered, $due]) {
+    $stmt->execute([$code, $partner, $item, $qty, $received, $price, $status,
+        $today->modify($ordered)->format('Y-m-d'), $today->modify($due)->format('Y-m-d')]);
+}
+
+// Értékesítési rendelések (gyártási rendelésekhez kapcsolva, ahol értelmes)
+$stmt = $pdo->prepare(
+    'INSERT INTO sales_orders (code, partner_id, product_id, production_order_id, qty, delivered, unit_price, status, due_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+);
+foreach ([
+    ['VE-2026-301', 1, 1, 1, 12000, 0, 1.45, 'in_production', '+3 days'],
+    ['VE-2026-302', 2, 2, 2, 8000, 0, 0.92, 'in_production', '+5 days'],
+    ['VE-2026-303', 3, 3, 3, 25000, 0, 0.68, 'confirmed', '+8 days'],
+    ['VE-2026-298', 1, 4, 4, 5000, 5000, 2.30, 'delivered', '-1 days'],
+    ['VE-2026-304', 1, 1, 5, 15000, 0, 1.45, 'confirmed', '+11 days'],
+    ['VE-2026-305', 3, 2, null, 6000, 2500, 0.95, 'shipped', '+1 days'],
+] as [$code, $partner, $product, $prodOrder, $qty, $delivered, $price, $status, $due]) {
+    $stmt->execute([$code, $partner, $product, $prodOrder, $qty, $delivered, $price, $status,
+        $today->modify($due)->format('Y-m-d')]);
+}
+
+echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt, ERP (partnerek, raktárak, cikkek, készlet, beszerzés, értékesítés).\n";

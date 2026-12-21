@@ -173,3 +173,21 @@ html[data-theme="dark"] .badge.st-overdue{background:#471b1b;color:#ffb3b3}
 .help summary{cursor:pointer;font-weight:650;color:var(--blue-dark)}
 html[data-theme="dark"] .help summary{color:#bcdcfb}
 .help h2{margin-top:1rem}
+
+/* ERP */
+.nav-section{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:.9rem .7rem .2rem}
+html[data-sidebar="collapsed"] .nav-section{display:none}
+.badge.st-customer,.badge.st-confirmed,.badge.st-ordered{background:var(--blue-soft);color:var(--blue-dark)}
+.badge.st-supplier{background:#ece4fb;color:#5b3ea8}
+.badge.st-both{background:#fdf0d3;color:#8a5c00}
+.badge.st-draft{background:var(--surface-2);color:var(--muted)}
+.badge.st-partially_received,.badge.st-shipped{background:#fdf0d3;color:#8a5c00}
+.badge.st-received,.badge.st-delivered{background:#dcf3e7;color:#0d6e43}
+.badge.st-cancelled{background:#fbe0e0;color:#9c2323}
+.badge.st-below_min{background:#fbe0e0;color:#9c2323}
+html[data-theme="dark"] .badge.st-customer,html[data-theme="dark"] .badge.st-confirmed,html[data-theme="dark"] .badge.st-ordered{background:#123a5f;color:#bcdcfb}
+html[data-theme="dark"] .badge.st-supplier{background:#2e2450;color:#cdbcf7}
+html[data-theme="dark"] .badge.st-both,html[data-theme="dark"] .badge.st-partially_received,html[data-theme="dark"] .badge.st-shipped{background:#42320d;color:#ffd97a}
+html[data-theme="dark"] .badge.st-received,html[data-theme="dark"] .badge.st-delivered{background:#123c29;color:#7fe0b2}
+html[data-theme="dark"] .badge.st-cancelled,html[data-theme="dark"] .badge.st-below_min{background:#471b1b;color:#ffb3b3}
+tr.below-min td{background:rgba(214,69,69,.06)}

@@ -317,6 +317,166 @@ final class Data
         $stmt->execute(['k' => $key, 'v' => $value]);
     }
 
+    // --- ERP ---
+
+    public static function partners(PDO $db): array
+    {
+        return $db->query('SELECT * FROM partners ORDER BY type, name')->fetchAll();
+    }
+
+    public static function createPartner(PDO $db, string $code, string $name, string $type, string $contact, string $email, string $phone, string $city, int $terms): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO partners (code, name, type, contact, email, phone, city, payment_terms)
+             VALUES (:code, :name, :type, :contact, :email, :phone, :city, :terms)'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'type' => $type, 'contact' => $contact,
+                        'email' => $email, 'phone' => $phone, 'city' => $city, 'terms' => $terms]);
+    }
+
+    public static function updatePartner(PDO $db, int $id, string $code, string $name, string $type, string $contact, string $email, string $phone, string $city, int $terms): void
+    {
+        $stmt = $db->prepare(
+            'UPDATE partners SET code = :code, name = :name, type = :type, contact = :contact,
+                    email = :email, phone = :phone, city = :city, payment_terms = :terms WHERE id = :id'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'type' => $type, 'contact' => $contact,
+                        'email' => $email, 'phone' => $phone, 'city' => $city, 'terms' => $terms, 'id' => $id]);
+    }
+
+    public static function warehouses(PDO $db): array
+    {
+        return $db->query(
+            'SELECT w.*,
+                    COUNT(DISTINCT s.item_id) AS item_count,
+                    COALESCE(SUM(s.qty * i.unit_price), 0) AS stock_value
+             FROM warehouses w
+             LEFT JOIN stock s ON s.warehouse_id = w.id
+             LEFT JOIN items i ON i.id = s.item_id
+             GROUP BY w.id ORDER BY w.code'
+        )->fetchAll();
+    }
+
+    public static function createWarehouse(PDO $db, string $code, string $name, string $location, int $capacity): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO warehouses (code, name, location, capacity_pallets) VALUES (:code, :name, :loc, :cap)'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'loc' => $location, 'cap' => $capacity]);
+    }
+
+    public static function itemsWithStock(PDO $db): array
+    {
+        return $db->query(
+            "SELECT i.*, p.name AS product_name,
+                    COALESCE(SUM(s.qty), 0) AS total_qty,
+                    GROUP_CONCAT(CONCAT(w.code, ': ', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(s.qty AS CHAR))))
+                                 ORDER BY w.code SEPARATOR ' · ') AS stock_detail
+             FROM items i
+             LEFT JOIN products p ON p.id = i.product_id
+             LEFT JOIN stock s ON s.item_id = i.id
+             LEFT JOIN warehouses w ON w.id = s.warehouse_id
+             GROUP BY i.id ORDER BY i.category, i.code"
+        )->fetchAll();
+    }
+
+    public static function stockMovements(PDO $db, int $limit = 15): array
+    {
+        $stmt = $db->prepare(
+            'SELECT mv.*, i.code AS item_code, i.name AS item_name, i.unit, w.code AS warehouse_code
+             FROM stock_movements mv
+             JOIN items i ON i.id = mv.item_id
+             JOIN warehouses w ON w.id = mv.warehouse_id
+             ORDER BY mv.created_at DESC, mv.id DESC LIMIT :limit'
+        );
+        $stmt->bindValue('limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function purchaseOrders(PDO $db): array
+    {
+        return $db->query(
+            'SELECT po.*, pa.name AS partner_name, i.code AS item_code, i.name AS item_name, i.unit
+             FROM purchase_orders po
+             JOIN partners pa ON pa.id = po.partner_id
+             JOIN items i ON i.id = po.item_id
+             ORDER BY FIELD(po.status, \'ordered\', \'partially_received\', \'draft\', \'received\', \'cancelled\'), po.due_date'
+        )->fetchAll();
+    }
+
+    public static function createPurchaseOrder(PDO $db, int $partnerId, int $itemId, float $qty, float $price, string $due): string
+    {
+        $code = 'BE-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
+        $stmt = $db->prepare(
+            'INSERT INTO purchase_orders (code, partner_id, item_id, qty, received, unit_price, status, ordered_date, due_date)
+             VALUES (:code, :partner, :item, :qty, 0, :price, :status, CURDATE(), :due)'
+        );
+        $stmt->execute(['code' => $code, 'partner' => $partnerId, 'item' => $itemId, 'qty' => $qty,
+                        'price' => $price, 'status' => 'ordered', 'due' => $due]);
+        return $code;
+    }
+
+    public static function salesOrders(PDO $db): array
+    {
+        return $db->query(
+            'SELECT so.*, pa.name AS partner_name, p.name AS product_name, p.code AS product_code,
+                    o.code AS production_code, o.produced AS production_produced, o.qty AS production_qty
+             FROM sales_orders so
+             JOIN partners pa ON pa.id = so.partner_id
+             JOIN products p ON p.id = so.product_id
+             LEFT JOIN orders o ON o.id = so.production_order_id
+             ORDER BY FIELD(so.status, \'in_production\', \'confirmed\', \'shipped\', \'draft\', \'delivered\', \'cancelled\'), so.due_date'
+        )->fetchAll();
+    }
+
+    public static function createSalesOrder(PDO $db, int $partnerId, int $productId, int $qty, float $price, string $due): string
+    {
+        $code = 'VE-' . date('Y') . '-' . str_pad((string)random_int(100, 999), 3, '0', STR_PAD_LEFT);
+        $stmt = $db->prepare(
+            'INSERT INTO sales_orders (code, partner_id, product_id, production_order_id, qty, delivered, unit_price, status, due_date)
+             VALUES (:code, :partner, :product, NULL, :qty, 0, :price, :status, :due)'
+        );
+        $stmt->execute(['code' => $code, 'partner' => $partnerId, 'product' => $productId, 'qty' => $qty,
+                        'price' => $price, 'status' => 'confirmed', 'due' => $due]);
+        return $code;
+    }
+
+    /** ERP áttekintő KPI-k egy lekérdezés-csomagban. */
+    public static function erpKpis(PDO $db): array
+    {
+        $stockValue = (float)$db->query(
+            'SELECT COALESCE(SUM(s.qty * i.unit_price), 0) FROM stock s JOIN items i ON i.id = s.item_id'
+        )->fetchColumn();
+        $openPurchase = $db->query(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM((qty - received) * unit_price), 0) AS value
+             FROM purchase_orders WHERE status IN ('ordered', 'partially_received')"
+        )->fetch();
+        $openSales = $db->query(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM((qty - delivered) * unit_price), 0) AS value
+             FROM sales_orders WHERE status IN ('confirmed', 'in_production', 'shipped')"
+        )->fetch();
+        $belowMin = $db->query(
+            'SELECT i.code, i.name, i.unit, i.min_stock, COALESCE(SUM(s.qty), 0) AS total_qty
+             FROM items i LEFT JOIN stock s ON s.item_id = i.id
+             GROUP BY i.id HAVING total_qty < i.min_stock ORDER BY (i.min_stock - total_qty) DESC'
+        )->fetchAll();
+        $byCategory = $db->query(
+            'SELECT i.category, COALESCE(SUM(s.qty * i.unit_price), 0) AS value
+             FROM items i LEFT JOIN stock s ON s.item_id = i.id
+             GROUP BY i.category ORDER BY value DESC'
+        )->fetchAll();
+        return [
+            'stock_value' => $stockValue,
+            'open_purchase_count' => (int)$openPurchase['cnt'],
+            'open_purchase_value' => (float)$openPurchase['value'],
+            'open_sales_count' => (int)$openSales['cnt'],
+            'open_sales_value' => (float)$openSales['value'],
+            'below_min' => $belowMin,
+            'by_category' => $byCategory,
+        ];
+    }
+
     public static function findUser(PDO $db, string $username): ?array
     {
         $stmt = $db->prepare('SELECT * FROM users WHERE username = :u');
