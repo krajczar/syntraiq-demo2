@@ -75,5 +75,6 @@ return [
     'common.status.delivered' => 'Leszállítva',
     'common.status.cancelled' => 'Törölve',
     'common.action.edit' => 'Szerkesztés',
+    'common.nav.notifications' => 'Értesítések',
     'common.unit.kg' => 'kg',
 ];

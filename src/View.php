@@ -17,6 +17,7 @@ final class View
             ['quality', '/quality.php', 'common.nav.quality', '✓'],
             ['maintenance', '/maintenance.php', 'common.nav.maintenance', '⚒'],
             ['reports', '/reports.php', 'common.nav.reports', '▥'],
+            ['notifications', '/notifications.php', 'common.nav.notifications', '✉'],
             ['users', '/users.php', 'common.nav.users', '☺'],
             ['settings', '/settings.php', 'common.nav.settings', '⚙'],
             ['orders', '/orders.php', 'common.nav.orders', '☰'],

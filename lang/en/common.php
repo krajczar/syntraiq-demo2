@@ -75,5 +75,6 @@ return [
     'common.status.delivered' => 'Delivered',
     'common.status.cancelled' => 'Cancelled',
     'common.action.edit' => 'Edit',
+    'common.nav.notifications' => 'Notifications',
     'common.unit.kg' => 'kg',
 ];

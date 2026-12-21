@@ -75,5 +75,6 @@ return [
     'common.status.delivered' => '배송 완료',
     'common.status.cancelled' => '취소됨',
     'common.action.edit' => '편집',
+    'common.nav.notifications' => '알림',
     'common.unit.kg' => 'kg',
 ];

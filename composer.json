@@ -1,0 +1,1 @@
+{"config":{"sort-packages":true},"description":"Syntraiq Demo 2.0 — nyelvi fájlokból honosítható MES bemutató rendszer","license":"proprietary","name":"syntraiq/demo2","require":{"ext-mbstring":"*","mpdf/mpdf":"^8.2","php":">=8.1"},"type":"project"}

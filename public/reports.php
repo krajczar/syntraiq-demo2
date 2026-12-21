@@ -65,7 +65,9 @@ View::header('reports.title', 'reports');
       <?php endforeach; ?>
     </tbody>
   </table>
-  <p><a class="btn primary" href="/reports.php?export=csv"><?= t('reports.export.action') ?></a></p>
+  <p><a class="btn primary" href="/reports.php?export=csv"><?= t('reports.export.action') ?></a>
+  <a class="btn" href="/pdf.php?doc=oee"><?= t('pdf.action.oee') ?></a>
+  <a class="btn" href="/pdf.php?doc=shift"><?= t('pdf.action.shift') ?></a></p>
 </section>
 
 <section class="grid-2">

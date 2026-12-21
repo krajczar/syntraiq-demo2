@@ -32,6 +32,7 @@ View::header('production.title', 'production');
 View::help('production');
 ?>
 <p class="muted"><?= t('production.subtitle') ?></p>
+<p><a class="btn primary" href="/pdf.php?doc=shift"><?= t('pdf.action.shift') ?></a></p>
 <?php if ($notice): ?>
 <p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
 <?php endif; ?>

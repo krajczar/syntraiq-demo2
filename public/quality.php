@@ -54,6 +54,8 @@ View::header('quality.title', 'quality');
 <p class="notice error"><?= $error ?></p>
 <?php endforeach; ?>
 
+<p><a class="btn primary" href="/pdf.php?doc=certificate"><?= t('pdf.action.certificate') ?></a></p>
+
 <section class="kpi-grid">
   <article class="card kpi">
     <span class="kpi-label"><?= t('quality.kpi.measurements') ?></span>

@@ -48,9 +48,12 @@ nem szabad élesíteni.
 ## Telepítés
 
 1. `config.example.php` másolása `config.php` néven, DB adatok kitöltése.
-2. `php tools/seed.php` — adatbázis és mintaadat létrehozása
+2. `composer install` — mPDF a PDF-generáláshoz (a `vendor/` nem kerül
+   repóba). Koreai PDF-hez rendszer-betűtípus kell: `fonts-nanum`
+   csomag (Nanum Gothic, `/usr/share/fonts/truetype/nanum/`).
+3. `php tools/seed.php` — adatbázis és mintaadat létrehozása
    (visszaállítás is ezzel történik; a táblákat újralétrehozza).
-3. Webroot: `public/`.
+4. Webroot: `public/`.
 
 ## Demó belépés
 
@@ -73,3 +76,12 @@ jelölés, készletmozgások), raktárak, beszerzés, értékesítés
 (gyártási rendeléshez kapcsolva). A mintaadat koherens: a cikkek a
 termékek anyagához, a késztermékek a termékekhez, az értékesítési
 rendelések a gyártási rendelésekhez kapcsolódnak.
+
+PDF és e-mail honosítás (Fázis 4, 2026-12-21): műszakjelentés,
+minőségi tanúsítvány és OEE riport PDF-ben (mPDF), letölthetők a
+riportok / minőség / gyártótér képernyőről, a munkamenet nyelvén
+(HU/EN/DE/KO, koreaiul Nanum Gothic betűtípussal). E-mail sablonok
+(Andon-eszkaláció, karbantartási esedékesség, napi összefoglaló)
+nyelvi kulcsból (`lang/<nyelv>/emails.php`), előnézettel az
+Értesítések oldalon. Valódi e-mail küldés nincs: a küldés demóban
+szimulált, és a `storage/logs/mail.log` fájlba naplózódik.

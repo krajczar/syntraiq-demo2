@@ -3,3 +3,5 @@ storage/logs/*
 !storage/logs/.gitkeep
 *.log
 .DS_Store
+vendor/
+storage/mpdf/
