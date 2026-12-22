@@ -130,3 +130,31 @@ minőségi tanúsítvány admin, quality, manager és viewer szerepkörnek.
   nem szabad újra escape-elni (dupla escape-elés).
 - A demó belépés (`demo`/`demo`, szerepkör-gombok) bemutatóra való,
   éles hitelesítés nincs; éles adatot ne tegyünk a demóra.
+
+## Gépi telemetria API (100+ gép)
+
+Végpont: `POST /api/telemetry.php`, gépenkénti tokennel
+(`Authorization: Bearer <token>` vagy `X-Machine-Token` fejléc).
+A token SHA-256 hash-e tárolódik (`machines.api_token_hash`), nyers
+token csak a gépnél és a `storage/machine-tokens.txt` fájlban (600)
+van meg. Új token / rotálás: `php tools/machine-token.php "ENGEL 120/1"`.
+Meglévő adatbázisra: `php tools/migrate-telemetry.php` (idempotens).
+
+Kérés JSON: egyetlen esemény vagy `{"events":[...]}` köteg
+(max 1000 esemény, 256 KB). Mezők: `ts` (ISO-8601), `cycle_time`
+(másodperc), `shot_counter`, `good`, `scrap`,
+`status` (`running|idle|setup|alarm|off`).
+Válasz: `202 {"accepted":n,"machine_id":id}`.
+
+```bash
+curl -X POST https://demo2.syntraiq.eu/api/telemetry.php \
+  -H "Authorization: Bearer <GÉP_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[{"ts":"2026-12-22T16:50:00+01:00","cycle_time":24.6,"shot_counter":123456,"good":4,"scrap":0,"status":"running"}]}'
+```
+
+A végpont session nélkül működik, kötegelt prepared INSERT-tel ír a
+`telemetry` táblába (`machine_id, ts` indexszel), és frissíti a gép
+`last_seen_at` / állapot / ciklusidő mezőit. Ajánlott ütem: gépenként
+percenként egy köteg; a szerver 100 egyidejű gépre van hangolva
+(MariaDB buffer pool, PHP-FPM pool, nginx kapcsolatok).

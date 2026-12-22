@@ -40,6 +40,7 @@ $schema = [
     'DROP TABLE IF EXISTS alerts',
     'DROP TABLE IF EXISTS oee_history',
     'DROP TABLE IF EXISTS scrap_reasons',
+    'DROP TABLE IF EXISTS telemetry',
     'DROP TABLE IF EXISTS machines',
     'DROP TABLE IF EXISTS orders',
     'DROP TABLE IF EXISTS products',
@@ -81,7 +82,24 @@ $schema = [
         oee DECIMAL(5,1) NOT NULL DEFAULT 0,
         cycle_time DECIMAL(6,1) NOT NULL DEFAULT 0,
         shots_today INT NOT NULL DEFAULT 0,
+        api_token_hash CHAR(64) NULL,
+        last_seen_at DATETIME NULL,
+        UNIQUE KEY uq_machines_token (api_token_hash),
         FOREIGN KEY (current_order_id) REFERENCES orders(id)
+    ) ENGINE=InnoDB",
+    "CREATE TABLE telemetry (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        machine_id INT NOT NULL,
+        ts DATETIME NOT NULL,
+        cycle_time DECIMAL(8,2) NULL,
+        shot_counter BIGINT NULL,
+        good INT NOT NULL DEFAULT 0,
+        scrap INT NOT NULL DEFAULT 0,
+        status VARCHAR(20) NULL,
+        received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_telemetry_machine_ts (machine_id, ts),
+        KEY idx_telemetry_ts (ts),
+        FOREIGN KEY (machine_id) REFERENCES machines(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE tools (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -317,6 +335,20 @@ $stmt = $pdo->prepare(
 foreach ($machines as $m) {
     $stmt->execute($m);
 }
+// Gépi API-tokenek: nyers érték csak storage/machine-tokens.txt (600),
+// adatbázisba kizárólag SHA-256 hash kerül.
+$tokenLines = [];
+$updToken = $pdo->prepare('UPDATE machines SET api_token_hash = ? WHERE id = ?');
+foreach ($pdo->query('SELECT id, name FROM machines ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $m) {
+    $token = bin2hex(random_bytes(24));
+    $updToken->execute([hash('sha256', $token), $m['id']]);
+    $tokenLines[] = $m['name'] . "\t" . $token;
+}
+$tokenFile = APP_ROOT . '/storage/machine-tokens.txt';
+@mkdir(dirname($tokenFile), 0775, true);
+file_put_contents($tokenFile, implode("\n", $tokenLines) . "\n", LOCK_EX);
+chmod($tokenFile, 0600);
+
 $pdo->exec('UPDATE orders SET machine_id = 1 WHERE id = 1');
 $pdo->exec('UPDATE orders SET machine_id = 2 WHERE id = 2');
 
