@@ -8,10 +8,23 @@ $partners = array_values(array_filter(Data::partners($db), fn($p) => $p['type'] 
 $products = Data::products($db);
 $errors = [];
 $created = null;
+$notice = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('sales');
+    if (($_POST['action'] ?? '') === 'deliver') {
+        $orderId = (int)($_POST['order_id'] ?? 0);
+        $deliverQty = (int)($_POST['deliver_qty'] ?? 0);
+        if ($orderId <= 0 || $deliverQty <= 0) {
+            $errors[] = t('sales.error.deliver');
+        } else {
+            $result = Data::deliverSalesOrder($db, $orderId, $deliverQty);
+            if ($result !== null) {
+                $notice = t('sales.delivered_notice', ['code' => $result['code'], 'qty' => $result['accepted']]);
+            }
+        }
+    } else {
     $partnerId = (int)($_POST['partner_id'] ?? 0);
     $productId = (int)($_POST['product_id'] ?? 0);
     $qty = (int)($_POST['qty'] ?? 0);
@@ -32,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         $created = Data::createSalesOrder($db, $partnerId, $productId, $qty, $price, $due);
     }
+    }
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
@@ -49,6 +63,9 @@ $dueSoon = count(array_filter($open, fn($o) => $o['due_date'] <= date('Y-m-d', s
 
 View::header('sales.title', 'sales');
 ?>
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<?php endif; ?>
 <?php if ($created): ?>
 <p class="notice success" data-toast="<?= t('sales.created', ['code' => $created]) ?>"><?= t('sales.created', ['code' => $created]) ?></p>
 <?php endif; ?>
@@ -137,6 +154,7 @@ View::header('sales.title', 'sales');
         <th class="num"><?= t('sales.col.value') ?></th>
         <th><?= t('sales.col.status') ?></th>
         <th><?= t('sales.col.due') ?></th>
+        <?php if (Auth::canWrite('sales')): ?><th><?= t('sales.col.actions') ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
@@ -169,6 +187,21 @@ View::header('sales.title', 'sales');
         <td class="num"><?= $fmt->money((int)$o['qty'] * (float)$o['unit_price']) ?></td>
         <td><?= View::statusBadge($badgeStatus) ?></td>
         <td><?= $fmt->date($o['due_date']) ?></td>
+        <?php if (Auth::canWrite('sales')): ?>
+        <td>
+          <?php if (in_array($o['status'], ['confirmed', 'in_production', 'shipped'], true)): ?>
+          <form method="post" class="inline-form" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="deliver">
+            <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+            <label class="sr-only" for="deliver-qty-<?= (int)$o['id'] ?>"><?= t('sales.field.deliver_qty') ?></label>
+            <input type="number" name="deliver_qty" id="deliver-qty-<?= (int)$o['id'] ?>" min="1"
+                   value="<?= max(0, (int)$o['qty'] - (int)$o['delivered']) ?>" style="width:7rem">
+            <button class="btn ghost" type="submit"><?= t('sales.action.deliver') ?></button>
+          </form>
+          <?php endif; ?>
+        </td>
+        <?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

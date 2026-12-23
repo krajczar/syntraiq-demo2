@@ -30,4 +30,10 @@ return [
     'purchase.kpi.open' => 'Offene Bestellungen',
     'purchase.kpi.open_value' => 'Offener Wert',
     'purchase.kpi.due_soon' => 'Fällig innerhalb von 7 Tagen',
+    'purchase.col.actions' => 'Aktion',
+    'purchase.field.receive_qty' => 'Eingegangene Menge',
+    'purchase.field.warehouse' => 'Lager',
+    'purchase.action.receive' => 'Wareneingang',
+    'purchase.received_notice' => '{qty} aus Bestellung {code} ins Lager gebucht.',
+    'purchase.error.receive' => 'Bitte eine positive Eingangsmenge und ein Lager angeben.',
 ];

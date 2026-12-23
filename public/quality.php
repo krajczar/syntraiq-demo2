@@ -7,9 +7,44 @@ Auth::requirePage('quality');
 $errors = [];
 $notice = null;
 
+$characteristics = ['wall_thickness', 'outer_diameter', 'weight'];
+$capaStatuses = ['open', 'investigating', 'closed'];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('quality');
+    $action = (string)($_POST['action'] ?? 'capa');
+    if ($action === 'capa_status') {
+        $capaId = (int)($_POST['capa_id'] ?? 0);
+        $newStatus = in_array($_POST['status'] ?? '', $capaStatuses, true) ? $_POST['status'] : null;
+        if ($capaId > 0 && $newStatus !== null) {
+            $code = Data::updateCapaStatus($db, $capaId, $newStatus);
+            if ($code !== null) {
+                $notice = t('quality.capa.status_saved', ['code' => $code]);
+            }
+        }
+    } elseif ($action === 'measurement') {
+        $productId = (int)($_POST['product_id'] ?? 0);
+        $characteristic = in_array($_POST['characteristic'] ?? '', $characteristics, true)
+            ? $_POST['characteristic'] : 'wall_thickness';
+        $nominal = (float)str_replace(',', '.', (string)($_POST['nominal'] ?? '0'));
+        $tolerance = (float)str_replace(',', '.', (string)($_POST['tolerance'] ?? '0'));
+        $measuredRaw = trim((string)($_POST['measured'] ?? ''));
+        $measured = (float)str_replace(',', '.', $measuredRaw);
+        if ($productId <= 0) {
+            $errors[] = t('quality.measurement.error.product');
+        }
+        if ($tolerance <= 0) {
+            $errors[] = t('quality.measurement.error.tolerance');
+        }
+        if ($measuredRaw === '' || !is_numeric(str_replace(',', '.', $measuredRaw))) {
+            $errors[] = t('quality.measurement.error.measured');
+        }
+        if (!$errors) {
+            $result = Data::createMeasurement($db, $productId, $characteristic, $nominal, $tolerance, $measured);
+            $notice = t('quality.measurement.saved', ['result' => t('quality.result.' . $result)]);
+        }
+    } else {
     $title = trim((string)($_POST['title'] ?? ''));
     $productId = (int)($_POST['product_id'] ?? 0) ?: null;
     $severity = in_array($_POST['severity'] ?? '', ['low', 'medium', 'high'], true) ? $_POST['severity'] : 'medium';
@@ -21,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         $code = Data::createCapa($db, $title, $productId, $severity, $owner, $due ?: null);
         $notice = t('quality.capa.created', ['code' => $code]);
+    }
     }
 }
 
@@ -118,6 +154,42 @@ View::header('quality.title', 'quality');
   </article>
 </section>
 
+<?php if (Auth::canWrite('quality')): ?>
+<section class="card">
+  <h2><?= t('quality.measurement.new.title') ?></h2>
+  <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="measurement">
+    <label><?= t('quality.capa.field.product') ?>
+      <select name="product_id" required>
+        <?php foreach ($products as $p): ?>
+        <option value="<?= (int)$p['id'] ?>"><?= e($p['name']) ?> (<?= e($p['code']) ?>)</option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('quality.col.characteristic') ?>
+      <select name="characteristic">
+        <?php foreach ($characteristics as $char): ?>
+        <option value="<?= e($char) ?>"><?= t('quality.char.' . $char) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('quality.measurement.field.nominal') ?>
+      <input type="number" name="nominal" step="0.01" value="0" required>
+    </label>
+    <label><?= t('quality.measurement.field.tolerance') ?>
+      <input type="number" name="tolerance" step="0.01" min="0.01" value="0.10" required>
+    </label>
+    <label><?= t('quality.col.measured') ?>
+      <input type="number" name="measured" step="0.01" required>
+    </label>
+    <div class="form-actions">
+      <button class="btn primary" type="submit"><?= t('quality.measurement.action.record') ?></button>
+    </div>
+  </form>
+</section>
+<?php endif; ?>
+
 <section class="card table-card">
   <h2><?= t('quality.measurements.title') ?></h2>
   <table>
@@ -191,6 +263,7 @@ View::header('quality.title', 'quality');
           <th><?= t('quality.capa.col.owner') ?></th>
           <th><?= t('quality.capa.col.due') ?></th>
           <th><?= t('quality.capa.col.status') ?></th>
+          <?php if (Auth::canWrite('quality')): ?><th><?= t('quality.capa.col.actions') ?></th><?php endif; ?>
         </tr>
       </thead>
       <tbody>
@@ -202,6 +275,22 @@ View::header('quality.title', 'quality');
           <td><?= e($c['owner'] ?: '—') ?></td>
           <td><?= $fmt->date($c['due_date']) ?></td>
           <td><?= View::statusBadge($c['status']) ?></td>
+          <?php if (Auth::canWrite('quality')): ?>
+          <td>
+            <form method="post" class="inline-form" novalidate>
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="capa_status">
+              <input type="hidden" name="capa_id" value="<?= (int)$c['id'] ?>">
+              <label class="sr-only" for="capa-status-<?= (int)$c['id'] ?>"><?= t('quality.capa.col.status') ?></label>
+              <select name="status" id="capa-status-<?= (int)$c['id'] ?>">
+                <?php foreach ($capaStatuses as $st): ?>
+                <option value="<?= e($st) ?>"<?= $c['status'] === $st ? ' selected' : '' ?>><?= t('common.status.' . $st) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <button class="btn ghost" type="submit"><?= t('common.action.save') ?></button>
+            </form>
+          </td>
+          <?php endif; ?>
         </tr>
         <?php endforeach; ?>
       </tbody>

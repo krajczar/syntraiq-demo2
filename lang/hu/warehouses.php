@@ -22,4 +22,8 @@ return [
     'warehouses.items.count' => ['one' => '{count} cikk', 'other' => '{count} cikk'],
     'warehouses.empty.title' => 'Nincs raktár',
     'warehouses.empty.text' => 'Vegyél fel egy raktárt a fenti űrlappal.',
+    'warehouses.edit.title' => 'Raktár szerkesztése: {name}',
+    'warehouses.action.edit' => 'Szerkesztés',
+    'warehouses.saved' => 'A(z) {code} raktár mentve.',
+    'warehouses.col.actions' => 'Művelet',
 ];

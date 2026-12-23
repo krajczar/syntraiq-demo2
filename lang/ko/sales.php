@@ -32,4 +32,9 @@ return [
     'sales.kpi.open' => '미결 주문',
     'sales.kpi.open_value' => '미결 금액',
     'sales.kpi.due_soon' => '7일 이내 납기',
+    'sales.col.actions' => '작업',
+    'sales.field.deliver_qty' => '출고 수량',
+    'sales.action.deliver' => '출고 처리',
+    'sales.delivered_notice' => '주문 {code}에서 {qty} 출고되었습니다.',
+    'sales.error.deliver' => '양수의 출고 수량을 입력하세요.',
 ];

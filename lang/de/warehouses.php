@@ -22,4 +22,8 @@ return [
     'warehouses.items.count' => ['one' => '{count} Artikel', 'other' => '{count} Artikel'],
     'warehouses.empty.title' => 'Keine Lager',
     'warehouses.empty.text' => 'Legen Sie ein Lager über das Formular oben an.',
+    'warehouses.edit.title' => 'Lager bearbeiten: {name}',
+    'warehouses.action.edit' => 'Bearbeiten',
+    'warehouses.saved' => 'Lager {code} gespeichert.',
+    'warehouses.col.actions' => 'Aktion',
 ];

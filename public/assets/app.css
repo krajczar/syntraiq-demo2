@@ -157,6 +157,8 @@ html[data-theme="dark"] .badge.st-available{background:#123c29;color:#7fe0b2}
 html[data-theme="dark"] .badge.st-in_machine{background:#123a5f;color:#bcdcfb}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 1rem;align-items:end}
 .form-actions{display:flex;gap:.6rem;margin-bottom:.9rem}
+.form-grid label.check{display:flex;align-items:center;gap:.5rem;margin-bottom:.9rem}
+.form-grid label.check input{width:auto;margin:0}
 textarea{font:inherit;padding:.55rem .7rem;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);width:100%}
 
 .bar-fail{background:linear-gradient(180deg,var(--red),#a52a2a)}
@@ -170,6 +172,7 @@ html[data-theme="dark"] .badge.st-closed{background:#123c29;color:#7fe0b2}
 .badge.st-overdue{background:#fbe0e0;color:#9c2323}
 html[data-theme="dark"] .badge.st-overdue{background:#471b1b;color:#ffb3b3}
 .inline-form{display:inline}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 .help summary{cursor:pointer;font-weight:650;color:var(--blue-dark)}
 html[data-theme="dark"] .help summary{color:#bcdcfb}

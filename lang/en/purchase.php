@@ -30,4 +30,10 @@ return [
     'purchase.kpi.open' => 'Open orders',
     'purchase.kpi.open_value' => 'Open value',
     'purchase.kpi.due_soon' => 'Due within 7 days',
+    'purchase.col.actions' => 'Action',
+    'purchase.field.receive_qty' => 'Received quantity',
+    'purchase.field.warehouse' => 'Warehouse',
+    'purchase.action.receive' => 'Receive',
+    'purchase.received_notice' => 'Received {qty} from order {code} into stock.',
+    'purchase.error.receive' => 'Enter a positive received quantity and a warehouse.',
 ];

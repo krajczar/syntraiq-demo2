@@ -31,4 +31,8 @@ return [
     'orders.forecast.late' => 'Will be late',
     'orders.forecast.unknown' => 'Not calculable',
     'orders.forecast.eta' => 'Expected finish: {time} ({hours} h continuous production)',
+    'orders.field.machine' => 'Machine',
+    'orders.field.no_machine' => '— no machine —',
+    'orders.col.actions' => 'Action',
+    'orders.assigned' => 'Order {code} updated.',
 ];

@@ -22,4 +22,8 @@ return [
     'warehouses.items.count' => ['one' => '{count} item', 'other' => '{count} items'],
     'warehouses.empty.title' => 'No warehouses',
     'warehouses.empty.text' => 'Add a warehouse using the form above.',
+    'warehouses.edit.title' => 'Edit warehouse: {name}',
+    'warehouses.action.edit' => 'Edit',
+    'warehouses.saved' => 'Warehouse {code} saved.',
+    'warehouses.col.actions' => 'Action',
 ];

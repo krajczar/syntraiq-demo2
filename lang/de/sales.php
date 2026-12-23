@@ -32,4 +32,9 @@ return [
     'sales.kpi.open' => 'Offene Aufträge',
     'sales.kpi.open_value' => 'Offener Wert',
     'sales.kpi.due_soon' => 'Fällig innerhalb von 7 Tagen',
+    'sales.col.actions' => 'Aktion',
+    'sales.field.deliver_qty' => 'Zu liefernde Menge',
+    'sales.action.deliver' => 'Liefern',
+    'sales.delivered_notice' => '{qty} aus Auftrag {code} geliefert.',
+    'sales.error.deliver' => 'Bitte eine positive Liefermenge eingeben.',
 ];

@@ -6,6 +6,8 @@ Auth::requirePage('warehouses');
 
 $errors = [];
 $created = null;
+$saved = null;
+$editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
@@ -22,21 +24,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$errors) {
         try {
-            Data::createWarehouse($db, $code, $name, $location, $capacity);
-            $created = $code;
-        } catch (PDOException) {
-            $errors[] = t('warehouses.error.duplicate');
+            if ($editId > 0) {
+                Data::updateWarehouse($db, $editId, $code, $name, $location, $capacity);
+                $saved = $code;
+                $editId = 0;
+            } else {
+                Data::createWarehouse($db, $code, $name, $location, $capacity);
+                $created = $code;
+            }
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                $errors[] = t('warehouses.error.duplicate');
+            } else {
+                throw $e;
+            }
         }
     }
 }
 
 $warehouses = Data::warehouses($db);
+$edit = null;
+foreach ($warehouses as $w) {
+    if ((int)$w['id'] === $editId) {
+        $edit = $w;
+    }
+}
 $maxValue = max(1.0, ...array_map(fn($w) => (float)$w['stock_value'], $warehouses ?: [['stock_value' => 0]]));
 
 View::header('warehouses.title', 'warehouses');
 ?>
 <?php if ($created): ?>
 <p class="notice success" data-toast="<?= t('warehouses.created', ['code' => $created]) ?>"><?= t('warehouses.created', ['code' => $created]) ?></p>
+<?php endif; ?>
+<?php if ($saved): ?>
+<p class="notice success" data-toast="<?= t('warehouses.saved', ['code' => $saved]) ?>"><?= t('warehouses.saved', ['code' => $saved]) ?></p>
 <?php endif; ?>
 <?php foreach ($errors as $error): ?>
 <p class="notice error"><?= $error ?></p>
@@ -56,24 +77,26 @@ View::header('warehouses.title', 'warehouses');
 </section>
 
 <section class="card">
-  <h2><?= t('warehouses.new.title') ?></h2>
+  <h2><?= $edit ? t('warehouses.edit.title', ['name' => $edit['name']]) : t('warehouses.new.title') ?></h2>
   <?php if (Auth::canWrite('warehouses')): ?>
 <form method="post" class="form-grid" novalidate>
     <?= csrf_field() ?>
+    <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('warehouses.field.code') ?>
-      <input type="text" name="code" required>
+      <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" maxlength="30" required>
     </label>
     <label><?= t('warehouses.field.name') ?>
-      <input type="text" name="name" required>
+      <input type="text" name="name" value="<?= e($edit['name'] ?? '') ?>" maxlength="120" required>
     </label>
     <label><?= t('warehouses.field.location') ?>
-      <input type="text" name="location">
+      <input type="text" name="location" value="<?= e($edit['location'] ?? '') ?>" maxlength="120">
     </label>
     <label><?= t('warehouses.field.capacity') ?>
-      <input type="number" name="capacity_pallets" min="0" value="100">
+      <input type="number" name="capacity_pallets" min="0" value="<?= (int)($edit['capacity_pallets'] ?? 100) ?>">
     </label>
     <div class="form-actions">
-      <button class="btn primary" type="submit"><?= t('warehouses.action.create') ?></button>
+      <button class="btn primary" type="submit"><?= $edit ? t('common.action.save') : t('warehouses.action.create') ?></button>
+      <?php if ($edit): ?><a class="btn ghost" href="/warehouses.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
     </div>
   </form>
 <?php endif; ?>
@@ -95,6 +118,7 @@ View::header('warehouses.title', 'warehouses');
         <th class="num"><?= t('warehouses.col.capacity') ?></th>
         <th class="num"><?= t('warehouses.col.items') ?></th>
         <th class="num"><?= t('warehouses.col.value') ?></th>
+        <?php if (Auth::canWrite('warehouses')): ?><th><?= t('warehouses.col.actions') ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
@@ -106,6 +130,7 @@ View::header('warehouses.title', 'warehouses');
         <td class="num"><?= t('warehouses.capacity.pallets', ['count' => $fmt->number((int)$w['capacity_pallets'])]) ?></td>
         <td class="num"><?= $fmt->number((int)$w['item_count']) ?></td>
         <td class="num"><?= $fmt->money((float)$w['stock_value']) ?></td>
+        <?php if (Auth::canWrite('warehouses')): ?><td><a class="btn ghost" href="/warehouses.php?id=<?= (int)$w['id'] ?>"><?= t('warehouses.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

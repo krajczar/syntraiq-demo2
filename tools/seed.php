@@ -78,6 +78,9 @@ $schema = [
     "CREATE TABLE machines (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(80) NOT NULL UNIQUE,
+        manufacturer VARCHAR(80) NOT NULL DEFAULT '',
+        model VARCHAR(80) NOT NULL DEFAULT '',
+        serial_number VARCHAR(80) NOT NULL DEFAULT '',
         status VARCHAR(30) NOT NULL DEFAULT 'idle',
         current_order_id INT NULL,
         oee DECIMAL(5,1) NOT NULL DEFAULT 0,
@@ -337,13 +340,14 @@ foreach ($orders as [$code, $pid, $qty, $produced, $status, $prio, $due]) {
 
 // Gépek
 $machines = [
-    ['ENGEL 120/1', 'running', 1, 87.4, 24.6, 3120],
-    ['ENGEL 220/1', 'running', 2, 81.2, 41.2, 1985],
-    ['ENGEL 80/2', 'setup', null, 64.8, 19.3, 640],
-    ['DEMAG 100', 'idle', null, 58.1, 27.5, 0],
+    ['ENGEL 120/1', 'ENGEL', 'victory 120', 'EN-120-0417', 'running', 1, 87.4, 24.6, 3120],
+    ['ENGEL 220/1', 'ENGEL', 'duo 220', 'EN-220-1180', 'running', 2, 81.2, 41.2, 1985],
+    ['ENGEL 80/2', 'ENGEL', 'e-mac 80', 'EN-80-2291', 'setup', null, 64.8, 19.3, 640],
+    ['DEMAG 100', 'Demag', 'Systec 100', 'DM-100-0873', 'idle', null, 58.1, 27.5, 0],
 ];
 $stmt = $pdo->prepare(
-    'INSERT INTO machines (name, status, current_order_id, oee, cycle_time, shots_today) VALUES (?, ?, ?, ?, ?, ?)'
+    'INSERT INTO machines (name, manufacturer, model, serial_number, status, current_order_id, oee, cycle_time, shots_today)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
 );
 foreach ($machines as $m) {
     $stmt->execute($m);

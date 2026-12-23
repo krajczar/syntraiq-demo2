@@ -33,4 +33,12 @@ return [
     'tools.shots_remaining' => ['one' => 'Még {count} löket', 'other' => 'Még {count} löket'],
     'tools.life.used' => 'Élettartam {percent}% kihasználva',
     'tools.life.forecast' => 'becsült karbantartás {days} nap múlva ({date})',
+    'tools.new.title' => 'Új szerszám',
+    'tools.field.code' => 'Kód',
+    'tools.field.product' => 'Termék',
+    'tools.field.machine' => 'Gép',
+    'tools.field.none' => '— nincs —',
+    'tools.action.create' => 'Szerszám felvétele',
+    'tools.error.code' => 'Adj meg kódot.',
+    'tools.error.duplicate' => 'Ilyen kóddal már van szerszám.',
 ];

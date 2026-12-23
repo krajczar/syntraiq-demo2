@@ -4,8 +4,70 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
 Auth::requirePage('items');
 
-$q = trim((string)($_GET['q'] ?? ''));
 $categories = ['raw_material', 'packaging', 'finished', 'component'];
+$units = ['kg', 'pcs', 'box'];
+$errors = [];
+$notice = null;
+$editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
+    Auth::requireWrite('items');
+    $action = (string)($_POST['action'] ?? 'save');
+    if ($action === 'movement') {
+        $itemId = (int)($_POST['item_id'] ?? 0);
+        $warehouseId = (int)($_POST['warehouse_id'] ?? 0);
+        $type = in_array($_POST['movement_type'] ?? '', ['receipt', 'issue', 'adjustment'], true)
+            ? $_POST['movement_type'] : 'receipt';
+        $qty = (float)str_replace(',', '.', (string)($_POST['qty'] ?? '0'));
+        $ref = trim((string)($_POST['ref'] ?? ''));
+        if ($itemId <= 0 || $warehouseId <= 0) {
+            $errors[] = t('items.error.movement_target');
+        }
+        if ($qty == 0.0 || ($type !== 'adjustment' && $qty < 0)) {
+            $errors[] = t('items.error.movement_qty');
+        }
+        if (!$errors) {
+            $signed = $type === 'issue' ? -$qty : $qty;
+            Data::recordStockMovement($db, $itemId, $warehouseId, $signed, $type, $ref);
+            $notice = t('items.movement.saved');
+        }
+    } else {
+        $code = trim((string)($_POST['code'] ?? ''));
+        $name = trim((string)($_POST['name'] ?? ''));
+        $category = in_array($_POST['category'] ?? '', $categories, true) ? $_POST['category'] : 'raw_material';
+        $unit = in_array($_POST['unit'] ?? '', $units, true) ? $_POST['unit'] : 'kg';
+        $productId = (int)($_POST['product_id'] ?? 0) ?: null;
+        $minStock = max(0.0, (float)str_replace(',', '.', (string)($_POST['min_stock'] ?? '0')));
+        $unitPrice = max(0.0, (float)str_replace(',', '.', (string)($_POST['unit_price'] ?? '0')));
+        if ($code === '') {
+            $errors[] = t('items.error.code');
+        }
+        if ($name === '') {
+            $errors[] = t('items.error.name');
+        }
+        if (!$errors) {
+            try {
+                if ($editId > 0) {
+                    Data::updateItem($db, $editId, $code, $name, $category, $unit, $productId, $minStock, $unitPrice);
+                    $notice = t('items.saved', ['code' => $code]);
+                    $editId = 0;
+                } else {
+                    Data::createItem($db, $code, $name, $category, $unit, $productId, $minStock, $unitPrice);
+                    $notice = t('items.created', ['code' => $code]);
+                }
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) === 1062) {
+                    $errors[] = t('items.error.duplicate');
+                } else {
+                    throw $e;
+                }
+            }
+        }
+    }
+}
+
+$q = trim((string)($_GET['q'] ?? ''));
 $catFilter = in_array($_GET['category'] ?? '', $categories, true) ? $_GET['category'] : '';
 $items = Data::itemsWithStock($db);
 $filtered = array_values(array_filter($items, fn($i) =>
@@ -14,6 +76,15 @@ $filtered = array_values(array_filter($items, fn($i) =>
 $movements = Data::stockMovements($db);
 $totalValue = array_sum(array_map(fn($i) => (float)$i['total_qty'] * (float)$i['unit_price'], $items));
 $belowMin = count(array_filter($items, fn($i) => (float)$i['total_qty'] < (float)$i['min_stock']));
+$products = Data::products($db);
+$warehouseList = Data::warehouses($db);
+$edit = null;
+foreach ($items as $i) {
+    if ((int)$i['id'] === $editId) {
+        $edit = $i;
+    }
+}
+$canWrite = Auth::canWrite('items');
 
 View::header('items.title', 'items');
 ?>
@@ -32,6 +103,101 @@ View::header('items.title', 'items');
     <span class="kpi-sub"><?= t('items.kpi.below_min.sub') ?></span>
   </article>
 </section>
+
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<?php endif; ?>
+<?php foreach ($errors as $error): ?>
+<p class="notice error"><?= $error ?></p>
+<?php endforeach; ?>
+
+<?php if ($canWrite): ?>
+<section class="card">
+  <h2><?= $edit ? t('items.edit.title', ['name' => $edit['name']]) : t('items.new.title') ?></h2>
+  <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="save">
+    <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
+    <label><?= t('items.field.code') ?>
+      <input type="text" name="code" value="<?= e($edit['code'] ?? '') ?>" maxlength="30" required>
+    </label>
+    <label><?= t('items.field.name') ?>
+      <input type="text" name="name" value="<?= e($edit['name'] ?? '') ?>" maxlength="150" required>
+    </label>
+    <label><?= t('items.field.category') ?>
+      <select name="category">
+        <?php foreach ($categories as $cat): ?>
+        <option value="<?= e($cat) ?>"<?= ($edit['category'] ?? 'raw_material') === $cat ? ' selected' : '' ?>><?= t('items.category.' . $cat) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('items.field.unit') ?>
+      <select name="unit">
+        <?php foreach ($units as $u): ?>
+        <option value="<?= e($u) ?>"<?= ($edit['unit'] ?? 'kg') === $u ? ' selected' : '' ?>><?= t('items.unit.' . $u) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('items.field.product') ?>
+      <select name="product_id">
+        <option value=""><?= t('items.field.none') ?></option>
+        <?php foreach ($products as $prod): ?>
+        <option value="<?= (int)$prod['id'] ?>"<?= (int)($edit['product_id'] ?? 0) === (int)$prod['id'] ? ' selected' : '' ?>><?= e($prod['name']) ?> (<?= e($prod['code']) ?>)</option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('items.field.min_stock') ?>
+      <input type="number" name="min_stock" step="0.01" min="0" value="<?= e($edit['min_stock'] ?? '0') ?>">
+    </label>
+    <label><?= t('items.field.unit_price') ?>
+      <input type="number" name="unit_price" step="0.01" min="0" value="<?= e($edit['unit_price'] ?? '0') ?>">
+    </label>
+    <div class="form-actions">
+      <button class="btn primary" type="submit"><?= $edit ? t('common.action.save') : t('items.action.create') ?></button>
+      <?php if ($edit): ?><a class="btn ghost" href="/items.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2><?= t('items.movement.new.title') ?></h2>
+  <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="movement">
+    <label><?= t('items.field.item') ?>
+      <select name="item_id" required>
+        <?php foreach ($items as $i): ?>
+        <option value="<?= (int)$i['id'] ?>"><?= e($i['code']) ?> · <?= e($i['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('items.field.warehouse') ?>
+      <select name="warehouse_id" required>
+        <?php foreach ($warehouseList as $w): ?>
+        <option value="<?= (int)$w['id'] ?>"><?= e($w['code']) ?> · <?= e($w['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('items.field.movement_type') ?>
+      <select name="movement_type">
+        <option value="receipt"><?= t('items.movement.receipt') ?></option>
+        <option value="issue"><?= t('items.movement.issue') ?></option>
+        <option value="adjustment"><?= t('items.movement.adjustment') ?></option>
+      </select>
+    </label>
+    <label><?= t('items.field.qty') ?>
+      <input type="number" name="qty" step="0.01" value="0" required>
+    </label>
+    <label><?= t('items.field.ref') ?>
+      <input type="text" name="ref" value="" maxlength="60">
+    </label>
+    <div class="form-actions">
+      <button class="btn primary" type="submit"><?= t('items.movement.action.record') ?></button>
+    </div>
+  </form>
+  <p class="muted"><?= t('items.movement.hint') ?></p>
+</section>
+<?php endif; ?>
 
 <form class="toolbar" method="get" role="search">
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="<?= t('items.search.placeholder') ?>" aria-label="<?= t('common.action.search') ?>">
@@ -63,6 +229,7 @@ View::header('items.title', 'items');
         <th class="num"><?= t('items.col.min_stock') ?></th>
         <th class="num"><?= t('items.col.value') ?></th>
         <th><?= t('items.col.status') ?></th>
+        <?php if ($canWrite): ?><th><?= t('items.col.actions') ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
@@ -81,6 +248,7 @@ View::header('items.title', 'items');
         <td class="num"><?= $fmt->number((float)$i['min_stock'], $decimals) ?> <?= t('items.unit.' . $i['unit']) ?></td>
         <td class="num"><?= $fmt->money((float)$i['total_qty'] * (float)$i['unit_price']) ?></td>
         <td><?php if ($below): ?><span class="badge st-below_min"><?= t('items.below_min') ?></span><?php else: ?><span class="badge st-received"><?= t('items.ok') ?></span><?php endif; ?></td>
+        <?php if ($canWrite): ?><td><a class="btn ghost" href="/items.php?id=<?= (int)$i['id'] ?>"><?= t('items.action.edit') ?></a></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

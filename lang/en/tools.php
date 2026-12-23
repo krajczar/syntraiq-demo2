@@ -33,4 +33,12 @@ return [
     'tools.shots_remaining' => ['one' => '{count} shot left', 'other' => '{count} shots left'],
     'tools.life.used' => 'Life {percent}% used',
     'tools.life.forecast' => 'maintenance estimated in {days} days ({date})',
+    'tools.new.title' => 'New tool',
+    'tools.field.code' => 'Code',
+    'tools.field.product' => 'Product',
+    'tools.field.machine' => 'Machine',
+    'tools.field.none' => '— none —',
+    'tools.action.create' => 'Add tool',
+    'tools.error.code' => 'Enter a code.',
+    'tools.error.duplicate' => 'A tool with this code already exists.',
 ];

@@ -8,10 +8,25 @@ $partners = array_values(array_filter(Data::partners($db), fn($p) => $p['type'] 
 $items = Data::itemsWithStock($db);
 $errors = [];
 $created = null;
+$notice = null;
+$warehouseList = Data::warehouses($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('purchase');
+    if (($_POST['action'] ?? '') === 'receive') {
+        $orderId = (int)($_POST['order_id'] ?? 0);
+        $receiveQty = (float)str_replace(',', '.', (string)($_POST['receive_qty'] ?? '0'));
+        $warehouseId = (int)($_POST['warehouse_id'] ?? 0);
+        if ($orderId <= 0 || $receiveQty <= 0 || $warehouseId <= 0) {
+            $errors[] = t('purchase.error.receive');
+        } else {
+            $result = Data::receivePurchaseOrder($db, $orderId, $receiveQty, $warehouseId);
+            if ($result !== null) {
+                $notice = t('purchase.received_notice', ['code' => $result['code'], 'qty' => $result['accepted']]);
+            }
+        }
+    } else {
     $partnerId = (int)($_POST['partner_id'] ?? 0);
     $itemId = (int)($_POST['item_id'] ?? 0);
     $qty = (float)str_replace(',', '.', (string)($_POST['qty'] ?? '0'));
@@ -39,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $created = Data::createPurchaseOrder($db, $partnerId, $itemId, $qty, $price, $due);
     }
+    }
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
@@ -54,6 +70,9 @@ $dueSoon = count(array_filter($open, fn($o) => $o['due_date'] <= date('Y-m-d', s
 
 View::header('purchase.title', 'purchase');
 ?>
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<?php endif; ?>
 <?php if ($created): ?>
 <p class="notice success" data-toast="<?= t('purchase.created', ['code' => $created]) ?>"><?= t('purchase.created', ['code' => $created]) ?></p>
 <?php endif; ?>
@@ -141,6 +160,7 @@ View::header('purchase.title', 'purchase');
         <th class="num"><?= t('purchase.col.value') ?></th>
         <th><?= t('purchase.col.status') ?></th>
         <th><?= t('purchase.col.due') ?></th>
+        <?php if (Auth::canWrite('purchase')): ?><th><?= t('purchase.col.actions') ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
@@ -162,6 +182,27 @@ View::header('purchase.title', 'purchase');
         <td class="num"><?= $fmt->money((float)$o['qty'] * (float)$o['unit_price']) ?></td>
         <td><?= View::statusBadge($o['status']) ?></td>
         <td><?= $fmt->date($o['due_date']) ?></td>
+        <?php if (Auth::canWrite('purchase')): ?>
+        <td>
+          <?php if (in_array($o['status'], ['ordered', 'partially_received'], true)): ?>
+          <form method="post" class="inline-form" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="receive">
+            <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+            <label class="sr-only" for="receive-qty-<?= (int)$o['id'] ?>"><?= t('purchase.field.receive_qty') ?></label>
+            <input type="number" name="receive_qty" id="receive-qty-<?= (int)$o['id'] ?>" step="0.01" min="0.01"
+                   value="<?= e((string)max(0, (float)$o['qty'] - (float)$o['received'])) ?>" style="width:7rem">
+            <label class="sr-only" for="receive-wh-<?= (int)$o['id'] ?>"><?= t('purchase.field.warehouse') ?></label>
+            <select name="warehouse_id" id="receive-wh-<?= (int)$o['id'] ?>">
+              <?php foreach ($warehouseList as $w): ?>
+              <option value="<?= (int)$w['id'] ?>"><?= e($w['code']) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button class="btn ghost" type="submit"><?= t('purchase.action.receive') ?></button>
+          </form>
+          <?php endif; ?>
+        </td>
+        <?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

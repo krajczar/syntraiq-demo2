@@ -22,4 +22,8 @@ return [
     'warehouses.items.count' => ['one' => '{count}개 품목', 'other' => '{count}개 품목'],
     'warehouses.empty.title' => '창고 없음',
     'warehouses.empty.text' => '위 양식을 사용하여 창고를 추가하세요.',
+    'warehouses.edit.title' => '창고 편집: {name}',
+    'warehouses.action.edit' => '편집',
+    'warehouses.saved' => '창고 {code} 저장되었습니다.',
+    'warehouses.col.actions' => '작업',
 ];

@@ -50,6 +50,32 @@ final class Data
         return ['name' => (string)$name, 'token' => $token];
     }
 
+    /** Új gép felvétele; a név egyedi (DB UNIQUE). Visszaadja az új id-t. */
+    public static function createMachine(PDO $db, string $name, string $manufacturer, string $model, string $serial, string $status): int
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO machines (name, manufacturer, model, serial_number, status)
+             VALUES (:name, :manufacturer, :model, :serial, :status)'
+        );
+        $stmt->execute(['name' => $name, 'manufacturer' => $manufacturer, 'model' => $model,
+                        'serial' => $serial, 'status' => $status]);
+        return (int)$db->lastInsertId();
+    }
+
+    public static function updateMachine(PDO $db, int $id, string $name, string $manufacturer, string $model, string $serial, string $status): ?string
+    {
+        $stmt = $db->prepare(
+            'UPDATE machines SET name = :name, manufacturer = :manufacturer, model = :model,
+                    serial_number = :serial, status = :status WHERE id = :id'
+        );
+        $stmt->execute(['name' => $name, 'manufacturer' => $manufacturer, 'model' => $model,
+                        'serial' => $serial, 'status' => $status, 'id' => $id]);
+        $stmt = $db->prepare('SELECT name FROM machines WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $found = $stmt->fetchColumn();
+        return $found === false ? null : (string)$found;
+    }
+
     public static function products(PDO $db): array
     {
         return $db->query('SELECT * FROM products ORDER BY name')->fetchAll();
@@ -119,6 +145,34 @@ final class Data
         throw new RuntimeException('Nem sikerült egyedi rendeléskódot generálni.');
     }
 
+    /** Rendelés géphez rendelése és állapotváltása; a gép aktuális rendelését is szinkronizálja. */
+    public static function updateOrderAssignment(PDO $db, int $id, ?int $machineId, string $status): ?string
+    {
+        $stmt = $db->prepare('SELECT code, machine_id FROM orders WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            return null;
+        }
+        $db->beginTransaction();
+        try {
+            $db->prepare('UPDATE orders SET machine_id = :machine, status = :status WHERE id = :id')
+                ->execute(['machine' => $machineId, 'status' => $status, 'id' => $id]);
+            // A régi gépről lekerül, az új gépen ez lesz az aktuális rendelés.
+            $db->prepare('UPDATE machines SET current_order_id = NULL WHERE current_order_id = :id')
+                ->execute(['id' => $id]);
+            if ($machineId !== null && $status !== 'done' && $status !== 'cancelled') {
+                $db->prepare('UPDATE machines SET current_order_id = :id WHERE id = :machine')
+                    ->execute(['id' => $id, 'machine' => $machineId]);
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+        return (string)$order['code'];
+    }
+
     public static function tools(PDO $db): array
     {
         return $db->query(
@@ -128,6 +182,17 @@ final class Data
              LEFT JOIN machines m ON m.id = t.machine_id
              ORDER BY t.code'
         )->fetchAll();
+    }
+
+    /** Új szerszám felvétele; a kód egyedi (DB UNIQUE). */
+    public static function createTool(PDO $db, string $code, string $name, ?int $productId, ?int $machineId, int $cavities, string $status, int $dueShots): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO tools (code, name, product_id, machine_id, cavities, status, maintenance_due_shots)
+             VALUES (:code, :name, :product, :machine, :cav, :status, :due)'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'product' => $productId, 'machine' => $machineId,
+                        'cav' => $cavities, 'status' => $status, 'due' => $dueShots]);
     }
 
     public static function updateTool(PDO $db, int $id, string $name, int $cavities, string $status, int $dueShots): ?string
@@ -226,6 +291,19 @@ final class Data
         )->fetchAll();
     }
 
+    /** Mérés rögzítése; az eredményt a tűrésmező alapján számoljuk. */
+    public static function createMeasurement(PDO $db, int $productId, string $characteristic, float $nominal, float $tolerance, float $measured): string
+    {
+        $result = abs($measured - $nominal) <= $tolerance ? 'pass' : 'fail';
+        $stmt = $db->prepare(
+            'INSERT INTO measurements (product_id, characteristic, nominal, tolerance, measured, result, measured_at)
+             VALUES (:product, :char, :nominal, :tol, :measured, :result, NOW())'
+        );
+        $stmt->execute(['product' => $productId, 'char' => $characteristic, 'nominal' => $nominal,
+                        'tol' => $tolerance, 'measured' => $measured, 'result' => $result]);
+        return $result;
+    }
+
     public static function capaTickets(PDO $db): array
     {
         return $db->query(
@@ -245,6 +323,16 @@ final class Data
         $stmt->execute(['code' => $code, 'title' => $title, 'product' => $productId,
                         'severity' => $severity, 'owner' => $owner, 'due' => $due, 'status' => 'open']);
         return $code;
+    }
+
+    public static function updateCapaStatus(PDO $db, int $id, string $status): ?string
+    {
+        $db->prepare('UPDATE capa_tickets SET status = :s WHERE id = :id')
+            ->execute(['s' => $status, 'id' => $id]);
+        $stmt = $db->prepare('SELECT code FROM capa_tickets WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $code = $stmt->fetchColumn();
+        return $code === false ? null : (string)$code;
     }
 
     public static function maintenanceTasks(PDO $db): array
@@ -398,6 +486,58 @@ final class Data
         $stmt->execute(['code' => $code, 'name' => $name, 'loc' => $location, 'cap' => $capacity]);
     }
 
+    public static function updateWarehouse(PDO $db, int $id, string $code, string $name, string $location, int $capacity): void
+    {
+        $stmt = $db->prepare(
+            'UPDATE warehouses SET code = :code, name = :name, location = :loc, capacity_pallets = :cap WHERE id = :id'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'loc' => $location, 'cap' => $capacity, 'id' => $id]);
+    }
+
+    /** Új cikk felvétele; a kód egyedi (DB UNIQUE). */
+    public static function createItem(PDO $db, string $code, string $name, string $category, string $unit, ?int $productId, float $minStock, float $unitPrice): void
+    {
+        $stmt = $db->prepare(
+            'INSERT INTO items (code, name, category, unit, product_id, min_stock, unit_price)
+             VALUES (:code, :name, :category, :unit, :product, :min, :price)'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'category' => $category, 'unit' => $unit,
+                        'product' => $productId, 'min' => $minStock, 'price' => $unitPrice]);
+    }
+
+    public static function updateItem(PDO $db, int $id, string $code, string $name, string $category, string $unit, ?int $productId, float $minStock, float $unitPrice): void
+    {
+        $stmt = $db->prepare(
+            'UPDATE items SET code = :code, name = :name, category = :category, unit = :unit,
+                    product_id = :product, min_stock = :min, unit_price = :price WHERE id = :id'
+        );
+        $stmt->execute(['code' => $code, 'name' => $name, 'category' => $category, 'unit' => $unit,
+                        'product' => $productId, 'min' => $minStock, 'price' => $unitPrice, 'id' => $id]);
+    }
+
+    /**
+     * Készletmozgás rögzítése: a készletet és a mozgásnaplót egy tranzakcióban
+     * frissíti. A mennyiség előjeles (bevételezés +, kiadás -).
+     */
+    public static function recordStockMovement(PDO $db, int $itemId, int $warehouseId, float $signedQty, string $type, string $ref): void
+    {
+        $db->beginTransaction();
+        try {
+            $db->prepare(
+                'INSERT INTO stock (item_id, warehouse_id, qty) VALUES (:item, :wh, :qty)
+                 ON DUPLICATE KEY UPDATE qty = qty + VALUES(qty)'
+            )->execute(['item' => $itemId, 'wh' => $warehouseId, 'qty' => $signedQty]);
+            $db->prepare(
+                'INSERT INTO stock_movements (item_id, warehouse_id, qty, type, ref)
+                 VALUES (:item, :wh, :qty, :type, :ref)'
+            )->execute(['item' => $itemId, 'wh' => $warehouseId, 'qty' => $signedQty, 'type' => $type, 'ref' => $ref]);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+    }
+
     public static function itemsWithStock(PDO $db): array
     {
         return $db->query(
@@ -450,6 +590,32 @@ final class Data
         return $code;
     }
 
+    /**
+     * Beszerzés beérkeztetése: a beérkezett mennyiséget növeli (a rendelt
+     * mennyiségig), az állapotot frissíti, és a készletet is bevételezi.
+     * Null, ha nincs ilyen rendelés.
+     */
+    public static function receivePurchaseOrder(PDO $db, int $id, float $qty, int $warehouseId): ?array
+    {
+        $stmt = $db->prepare('SELECT * FROM purchase_orders WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            return null;
+        }
+        $remaining = max(0.0, (float)$order['qty'] - (float)$order['received']);
+        $accepted = min($qty, $remaining);
+        if ($accepted <= 0) {
+            return ['code' => (string)$order['code'], 'accepted' => 0.0];
+        }
+        $received = (float)$order['received'] + $accepted;
+        $status = $received >= (float)$order['qty'] ? 'received' : 'partially_received';
+        $db->prepare('UPDATE purchase_orders SET received = :received, status = :status WHERE id = :id')
+            ->execute(['received' => $received, 'status' => $status, 'id' => $id]);
+        self::recordStockMovement($db, (int)$order['item_id'], $warehouseId, $accepted, 'receipt', (string)$order['code']);
+        return ['code' => (string)$order['code'], 'accepted' => $accepted];
+    }
+
     public static function salesOrders(PDO $db): array
     {
         return $db->query(
@@ -473,6 +639,41 @@ final class Data
         $stmt->execute(['code' => $code, 'partner' => $partnerId, 'product' => $productId, 'qty' => $qty,
                         'price' => $price, 'status' => 'confirmed', 'due' => $due]);
         return $code;
+    }
+
+    /**
+     * Értékesítés kiszállítása: a leszállított mennyiséget növeli (a rendelt
+     * mennyiségig), az állapotot frissíti, és a termékhez kapcsolt késztermék
+     * készletét csökkenti a legnagyobb készletű raktárban, ha van ilyen cikk.
+     */
+    public static function deliverSalesOrder(PDO $db, int $id, int $qty): ?array
+    {
+        $stmt = $db->prepare('SELECT * FROM sales_orders WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            return null;
+        }
+        $remaining = max(0, (int)$order['qty'] - (int)$order['delivered']);
+        $accepted = min($qty, $remaining);
+        if ($accepted <= 0) {
+            return ['code' => (string)$order['code'], 'accepted' => 0];
+        }
+        $delivered = (int)$order['delivered'] + $accepted;
+        $status = $delivered >= (int)$order['qty'] ? 'delivered' : 'shipped';
+        $db->prepare('UPDATE sales_orders SET delivered = :delivered, status = :status WHERE id = :id')
+            ->execute(['delivered' => $delivered, 'status' => $status, 'id' => $id]);
+        $stmt = $db->prepare(
+            'SELECT s.item_id, s.warehouse_id FROM stock s JOIN items i ON i.id = s.item_id
+             WHERE i.product_id = :product ORDER BY s.qty DESC LIMIT 1'
+        );
+        $stmt->execute(['product' => (int)$order['product_id']]);
+        $stock = $stmt->fetch();
+        if ($stock) {
+            self::recordStockMovement($db, (int)$stock['item_id'], (int)$stock['warehouse_id'],
+                -(float)$accepted, 'issue', (string)$order['code']);
+        }
+        return ['code' => (string)$order['code'], 'accepted' => $accepted];
     }
 
     /** ERP áttekintő KPI-k egy lekérdezés-csomagban. */

@@ -32,4 +32,9 @@ return [
     'sales.kpi.open' => 'Nyitott rendelések',
     'sales.kpi.open_value' => 'Nyitott érték',
     'sales.kpi.due_soon' => '7 napon belül esedékes',
+    'sales.col.actions' => 'Művelet',
+    'sales.field.deliver_qty' => 'Kiszállítandó mennyiség',
+    'sales.action.deliver' => 'Kiszállítás',
+    'sales.delivered_notice' => 'A(z) {code} rendelésből {qty} kiszállítva.',
+    'sales.error.deliver' => 'Adj meg pozitív kiszállítandó mennyiséget.',
 ];

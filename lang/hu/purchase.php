@@ -30,4 +30,10 @@ return [
     'purchase.kpi.open' => 'Nyitott rendelések',
     'purchase.kpi.open_value' => 'Nyitott érték',
     'purchase.kpi.due_soon' => '7 napon belül esedékes',
+    'purchase.col.actions' => 'Művelet',
+    'purchase.field.receive_qty' => 'Beérkezett mennyiség',
+    'purchase.field.warehouse' => 'Raktár',
+    'purchase.action.receive' => 'Beérkeztetés',
+    'purchase.received_notice' => 'A(z) {code} rendelésből {qty} beérkeztetve és készletre véve.',
+    'purchase.error.receive' => 'Adj meg pozitív beérkezett mennyiséget és raktárt.',
 ];

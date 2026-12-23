@@ -8,14 +8,20 @@ $errors = [];
 $saved = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $editId > 0) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('tools');
+    $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
+    $productId = (int)($_POST['product_id'] ?? 0) ?: null;
+    $machineId = (int)($_POST['machine_id'] ?? 0) ?: null;
     $cavities = (int)($_POST['cavities'] ?? 0);
     $status = in_array($_POST['status'] ?? '', ['available', 'in_machine', 'maintenance', 'retired'], true)
         ? $_POST['status'] : 'available';
     $due = (int)($_POST['maintenance_due_shots'] ?? 0);
+    if ($editId === 0 && $code === '') {
+        $errors[] = t('tools.error.code');
+    }
     if ($name === '') {
         $errors[] = t('tools.error.name');
     }
@@ -26,9 +32,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $editId > 0) {
         $errors[] = t('tools.error.maintenance');
     }
     if (!$errors) {
-        $saved = Data::updateTool($db, $editId, $name, $cavities, $status, $due);
+        if ($editId > 0) {
+            $saved = Data::updateTool($db, $editId, $name, $cavities, $status, $due);
+        } else {
+            try {
+                Data::createTool($db, $code, $name, $productId, $machineId, $cavities, $status, $due);
+                $saved = $code;
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) === 1062) {
+                    $errors[] = t('tools.error.duplicate');
+                } else {
+                    throw $e;
+                }
+            }
+        }
     }
 }
+$products = Data::products($db);
+$machineList = Data::machines($db);
 
 $q = trim((string)($_GET['q'] ?? ''));
 $statusFilter = (string)($_GET['status'] ?? '');
@@ -59,36 +80,57 @@ View::header('tools.title', 'tools');
 <p class="notice error"><?= $error ?></p>
 <?php endforeach; ?>
 
-<?php if ($edit): ?>
+<?php if (Auth::canWrite('tools')): ?>
 <section class="card">
-  <h2><?= t('tools.edit.title', ['name' => $edit['name']]) ?></h2>
-  <?php if (Auth::canWrite('tools')): ?>
+  <h2><?= $edit ? t('tools.edit.title', ['name' => $edit['name']]) : t('tools.new.title') ?></h2>
 <form method="post" class="form-grid" novalidate>
     <?= csrf_field() ?>
-    <input type="hidden" name="id" value="<?= (int)$edit['id'] ?>">
-    <label><?= t('tools.field.name') ?>
-      <input type="text" name="name" value="<?= e($edit['name']) ?>" required>
+    <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
+    <?php if (!$edit): ?>
+    <label><?= t('tools.field.code') ?>
+      <input type="text" name="code" value="" maxlength="30" required>
     </label>
+    <?php endif; ?>
+    <label><?= t('tools.field.name') ?>
+      <input type="text" name="name" value="<?= e($edit['name'] ?? '') ?>" required>
+    </label>
+    <?php if (!$edit): ?>
+    <label><?= t('tools.field.product') ?>
+      <select name="product_id">
+        <option value=""><?= t('tools.field.none') ?></option>
+        <?php foreach ($products as $prod): ?>
+        <option value="<?= (int)$prod['id'] ?>"><?= e($prod['name']) ?> (<?= e($prod['code']) ?>)</option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label><?= t('tools.field.machine') ?>
+      <select name="machine_id">
+        <option value=""><?= t('tools.field.none') ?></option>
+        <?php foreach ($machineList as $mach): ?>
+        <option value="<?= (int)$mach['id'] ?>"><?= e($mach['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <?php endif; ?>
     <label><?= t('tools.field.cavities') ?>
-      <input type="number" name="cavities" min="1" max="64" value="<?= (int)$edit['cavities'] ?>" required>
+      <input type="number" name="cavities" min="1" max="64" value="<?= (int)($edit['cavities'] ?? 1) ?>" required>
     </label>
     <label><?= t('tools.field.status') ?>
       <select name="status">
         <?php foreach ($statuses as $s): ?>
-        <option value="<?= e($s) ?>"<?= $edit['status'] === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+        <option value="<?= e($s) ?>"<?= ($edit['status'] ?? 'available') === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
     <label><?= t('tools.field.maintenance_due') ?>
-      <input type="number" name="maintenance_due_shots" min="1" value="<?= (int)$edit['maintenance_due_shots'] ?>" required>
+      <input type="number" name="maintenance_due_shots" min="1" value="<?= (int)($edit['maintenance_due_shots'] ?? 100000) ?>" required>
     </label>
-    <p class="muted"><?= t('tools.field.last_maintenance') ?>: <?= $fmt->date($edit['last_maintenance']) ?></p>
+    <?php if ($edit): ?><p class="muted"><?= t('tools.field.last_maintenance') ?>: <?= $fmt->date($edit['last_maintenance']) ?></p><?php endif; ?>
     <div class="form-actions">
-      <button class="btn primary" type="submit"><?= t('common.action.save') ?></button>
-      <a class="btn ghost" href="/tools.php"><?= t('common.action.cancel') ?></a>
+      <button class="btn primary" type="submit"><?= $edit ? t('common.action.save') : t('tools.action.create') ?></button>
+      <?php if ($edit): ?><a class="btn ghost" href="/tools.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
     </div>
   </form>
-<?php endif; ?>
 </section>
 <?php endif; ?>
 

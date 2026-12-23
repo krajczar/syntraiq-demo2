@@ -5,7 +5,7 @@ return [
     'help.dashboard.title' => 'Dashboard — help',
     'help.dashboard.text' => 'The dashboard shows plant status at a glance: average OEE, running machines, orders in production and scrap rate. Machine states and alerts highlight urgent items; the charts show OEE over the last 7 days and scrap by reason.',
     'help.machines.title' => 'Machines — help',
-    'help.machines.text' => 'The machine list shows every injection moulding machine with its status, current product and order, OEE, cycle time and shots today. Use search and the status filter to narrow the list.',
+    'help.machines.text' => 'The machine list shows every injection moulding machine with its status, current product and order, OEE, cycle time and shots today. Use search and the status filter to narrow the list. Add a new machine with the form above (admin), optionally with an immediate API token for its edge device; use Edit to change machine details.',
     'help.orders.title' => 'Orders — help',
     'help.orders.text' => 'Create a new production order by choosing a product, quantity, due date and priority. The list shows order progress, the assigned machine and the remaining quantity.',
     'help.production.title' => 'Production floor — help',

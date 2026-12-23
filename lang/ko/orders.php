@@ -31,4 +31,8 @@ return [
     'orders.forecast.late' => '지연 예상',
     'orders.forecast.unknown' => '계산 불가',
     'orders.forecast.eta' => '예상 완료: {time} (연속 생산 {hours}시간)',
+    'orders.field.machine' => '기계',
+    'orders.field.no_machine' => '— 기계 없음 —',
+    'orders.col.actions' => '작업',
+    'orders.assigned' => '주문 {code} 업데이트되었습니다.',
 ];

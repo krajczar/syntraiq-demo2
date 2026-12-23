@@ -31,4 +31,8 @@ return [
     'orders.forecast.late' => 'Wird verspätet',
     'orders.forecast.unknown' => 'Nicht berechenbar',
     'orders.forecast.eta' => 'Erwartetes Ende: {time} ({hours} Std. Dauerproduktion)',
+    'orders.field.machine' => 'Maschine',
+    'orders.field.no_machine' => '— keine Maschine —',
+    'orders.col.actions' => 'Aktion',
+    'orders.assigned' => 'Auftrag {code} aktualisiert.',
 ];

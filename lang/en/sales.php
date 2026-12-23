@@ -32,4 +32,9 @@ return [
     'sales.kpi.open' => 'Open orders',
     'sales.kpi.open_value' => 'Open value',
     'sales.kpi.due_soon' => 'Due within 7 days',
+    'sales.col.actions' => 'Action',
+    'sales.field.deliver_qty' => 'Quantity to deliver',
+    'sales.action.deliver' => 'Deliver',
+    'sales.delivered_notice' => 'Delivered {qty} from order {code}.',
+    'sales.error.deliver' => 'Enter a positive quantity to deliver.',
 ];

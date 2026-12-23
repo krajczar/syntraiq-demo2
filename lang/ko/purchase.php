@@ -30,4 +30,10 @@ return [
     'purchase.kpi.open' => '미결 주문',
     'purchase.kpi.open_value' => '미결 금액',
     'purchase.kpi.due_soon' => '7일 이내 납기',
+    'purchase.col.actions' => '작업',
+    'purchase.field.receive_qty' => '입고 수량',
+    'purchase.field.warehouse' => '창고',
+    'purchase.action.receive' => '입고 처리',
+    'purchase.received_notice' => '주문 {code}에서 {qty} 입고되어 재고에 반영되었습니다.',
+    'purchase.error.receive' => '양수의 입고 수량과 창고를 입력하세요.',
 ];

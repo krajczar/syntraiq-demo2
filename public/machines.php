@@ -4,19 +4,77 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 requireLogin();
 Auth::requirePage('machines');
 
-// Gépi API-token generálása/rotálása (admin, CSRF, POST; az 1.0 mintájára).
-// A nyers token session flash-ben egyszer jelenik meg, csak hash tárolódik.
+$statuses = ['running', 'idle', 'setup', 'maintenance'];
+$errors = [];
+$notice = null;
+$editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+$form = ['name' => '', 'manufacturer' => '', 'model' => '', 'serial_number' => '', 'status' => 'idle'];
+
+// Műveletek (admin, CSRF, POST): gép felvétele/szerkesztése és gépi
+// API-token generálása/rotálása (az 1.0 mintájára). A nyers token session
+// flash-ben egyszer jelenik meg, csak hash tárolódik.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('machines');
-    if (($_POST['action'] ?? '') === 'token') {
+    $action = (string)($_POST['action'] ?? '');
+    if ($action === 'token') {
         $result = Data::rotateMachineToken($db, (int)($_POST['machine_id'] ?? 0));
         if ($result !== null) {
             $_SESSION['_new_token'] = $result;
         }
+        header('Location: /machines.php');
+        exit;
     }
-    header('Location: /machines.php');
-    exit;
+    if ($action === 'save') {
+        $form = [
+            'name' => trim((string)($_POST['name'] ?? '')),
+            'manufacturer' => trim((string)($_POST['manufacturer'] ?? '')),
+            'model' => trim((string)($_POST['model'] ?? '')),
+            'serial_number' => trim((string)($_POST['serial_number'] ?? '')),
+            'status' => in_array($_POST['status'] ?? '', $statuses, true) ? $_POST['status'] : 'idle',
+        ];
+        if ($form['name'] === '') {
+            $errors[] = t('machines.error.name');
+        }
+        foreach (['name', 'manufacturer', 'model', 'serial_number'] as $field) {
+            if (mb_strlen($form[$field]) > 80) {
+                $errors[] = t('machines.error.too_long');
+                break;
+            }
+        }
+        if (!$errors) {
+            try {
+                if ($editId > 0) {
+                    $saved = Data::updateMachine($db, $editId, $form['name'], $form['manufacturer'],
+                        $form['model'], $form['serial_number'], $form['status']);
+                    $notice = $saved !== null ? t('machines.saved', ['name' => $saved]) : null;
+                    $editId = 0;
+                    $form = ['name' => '', 'manufacturer' => '', 'model' => '', 'serial_number' => '', 'status' => 'idle'];
+                } else {
+                    $newId = Data::createMachine($db, $form['name'], $form['manufacturer'],
+                        $form['model'], $form['serial_number'], $form['status']);
+                    $notice = t('machines.created', ['name' => $form['name']]);
+                    // Igény esetén azonnal token is készül az új géphez,
+                    // hogy az edge eszköz egyből beállítható legyen.
+                    if (!empty($_POST['with_token'])) {
+                        $result = Data::rotateMachineToken($db, $newId);
+                        if ($result !== null) {
+                            $_SESSION['_new_token'] = $result;
+                            header('Location: /machines.php');
+                            exit;
+                        }
+                    }
+                    $form = ['name' => '', 'manufacturer' => '', 'model' => '', 'serial_number' => '', 'status' => 'idle'];
+                }
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) === 1062) {
+                    $errors[] = t('machines.error.duplicate');
+                } else {
+                    throw $e;
+                }
+            }
+        }
+    }
 }
 $newToken = $_SESSION['_new_token'] ?? null;
 unset($_SESSION['_new_token']);
@@ -29,12 +87,24 @@ $filtered = array_values(array_filter($machines, function ($m) use ($q, $status)
     if ($status !== '' && $m['status'] !== $status) {
         return false;
     }
-    if ($q !== '' && stripos($m['name'] . ' ' . ($m['product_name'] ?? ''), $q) === false) {
+    $haystack = $m['name'] . ' ' . ($m['manufacturer'] ?? '') . ' ' . ($m['model'] ?? '')
+        . ' ' . ($m['serial_number'] ?? '') . ' ' . ($m['product_name'] ?? '');
+    if ($q !== '' && stripos($haystack, $q) === false) {
         return false;
     }
     return true;
 }));
-$statuses = ['running', 'idle', 'setup', 'maintenance'];
+$edit = null;
+foreach ($machines as $m) {
+    if ((int)$m['id'] === $editId) {
+        $edit = $m;
+    }
+}
+if ($edit && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $form = ['name' => $edit['name'], 'manufacturer' => $edit['manufacturer'] ?? '',
+             'model' => $edit['model'] ?? '', 'serial_number' => $edit['serial_number'] ?? '',
+             'status' => $edit['status']];
+}
 
 View::header('machines.title', 'machines');
 View::help('machines');
@@ -65,6 +135,53 @@ document.getElementById('copy-token').addEventListener('click', function () {
 });
 </script>
 <?php endif; ?>
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<?php endif; ?>
+<?php foreach ($errors as $error): ?>
+<p class="notice error"><?= $error ?></p>
+<?php endforeach; ?>
+
+<?php if ($canToken): ?>
+<section class="card">
+  <h2><?= $edit ? t('machines.edit.title', ['name' => $edit['name']]) : t('machines.new.title') ?></h2>
+  <form method="post" class="form-grid" novalidate>
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="save">
+    <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
+    <label><?= t('machines.field.name') ?>
+      <input type="text" name="name" value="<?= e($form['name']) ?>" maxlength="80" required>
+    </label>
+    <label><?= t('machines.field.manufacturer') ?>
+      <input type="text" name="manufacturer" value="<?= e($form['manufacturer']) ?>" maxlength="80">
+    </label>
+    <label><?= t('machines.field.model') ?>
+      <input type="text" name="model" value="<?= e($form['model']) ?>" maxlength="80">
+    </label>
+    <label><?= t('machines.field.serial') ?>
+      <input type="text" name="serial_number" value="<?= e($form['serial_number']) ?>" maxlength="80">
+    </label>
+    <label><?= t('machines.field.status') ?>
+      <select name="status">
+        <?php foreach ($statuses as $s): ?>
+        <option value="<?= e($s) ?>"<?= $form['status'] === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <?php if (!$edit): ?>
+    <label class="check">
+      <input type="checkbox" name="with_token" value="1" checked>
+      <?= t('machines.field.with_token') ?>
+    </label>
+    <?php endif; ?>
+    <div class="form-actions">
+      <button class="btn primary" type="submit"><?= $edit ? t('common.action.save') : t('machines.action.create') ?></button>
+      <?php if ($edit): ?><a class="btn ghost" href="/machines.php"><?= t('common.action.cancel') ?></a><?php endif; ?>
+    </div>
+  </form>
+</section>
+<?php endif; ?>
+
 <form class="toolbar" method="get" role="search">
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="<?= t('machines.search.placeholder') ?>" aria-label="<?= t('common.action.search') ?>">
   <select name="status" aria-label="<?= t('machines.filter.status') ?>">
@@ -102,7 +219,10 @@ document.getElementById('copy-token').addEventListener('click', function () {
     <tbody>
       <?php foreach ($filtered as $m): ?>
       <tr>
-        <td><strong><?= e($m['name']) ?></strong></td>
+        <td><strong><?= e($m['name']) ?></strong>
+          <?php $details = array_filter([$m['manufacturer'] ?? '', $m['model'] ?? '', $m['serial_number'] ?? '']); ?>
+          <?php if ($details): ?><br><small class="muted"><?= e(implode(' · ', $details)) ?></small><?php endif; ?>
+        </td>
         <td><?= View::statusBadge($m['status']) ?></td>
         <td><?= e($m['product_name'] ?? '—') ?></td>
         <td><?= e($m['order_code'] ?? '—') ?></td>
@@ -119,6 +239,7 @@ document.getElementById('copy-token').addEventListener('click', function () {
             <input type="hidden" name="machine_id" value="<?= (int)$m['id'] ?>">
             <button class="btn" type="submit">🔑 <?= t(!empty($m['api_token_hash']) ? 'machines.token.rotate' : 'machines.token.generate') ?></button>
           </form>
+          <a class="btn ghost" href="/machines.php?id=<?= (int)$m['id'] ?>"><?= t('machines.action.edit') ?></a>
         </td>
         <?php endif; ?>
       </tr>

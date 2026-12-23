@@ -33,4 +33,12 @@ return [
     'tools.shots_remaining' => ['one' => '{count}샷 남음', 'other' => '{count}샷 남음'],
     'tools.life.used' => '수명 {percent}% 사용',
     'tools.life.forecast' => '유지보수 예상 {days}일 후 ({date})',
+    'tools.new.title' => '새 금형',
+    'tools.field.code' => '코드',
+    'tools.field.product' => '제품',
+    'tools.field.machine' => '기계',
+    'tools.field.none' => '— 없음 —',
+    'tools.action.create' => '금형 추가',
+    'tools.error.code' => '코드를 입력하세요.',
+    'tools.error.duplicate' => '같은 코드의 금형이 이미 있습니다.',
 ];

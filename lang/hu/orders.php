@@ -31,4 +31,8 @@ return [
     'orders.forecast.late' => 'Késni fog',
     'orders.forecast.unknown' => 'Nem számítható',
     'orders.forecast.eta' => 'Várható befejezés: {time} ({hours} óra folyamatos termelés)',
+    'orders.field.machine' => 'Gép',
+    'orders.field.no_machine' => '— nincs gép —',
+    'orders.col.actions' => 'Művelet',
+    'orders.assigned' => 'A(z) {code} rendelés frissítve.',
 ];

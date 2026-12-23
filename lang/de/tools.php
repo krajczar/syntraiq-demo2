@@ -33,4 +33,12 @@ return [
     'tools.shots_remaining' => ['one' => 'noch {count} Schuss', 'other' => 'noch {count} Schüsse'],
     'tools.life.used' => 'Lebensdauer {percent} % verbraucht',
     'tools.life.forecast' => 'Wartung geschätzt in {days} Tagen ({date})',
+    'tools.new.title' => 'Neues Werkzeug',
+    'tools.field.code' => 'Code',
+    'tools.field.product' => 'Produkt',
+    'tools.field.machine' => 'Maschine',
+    'tools.field.none' => '— keine —',
+    'tools.action.create' => 'Werkzeug anlegen',
+    'tools.error.code' => 'Bitte einen Code eingeben.',
+    'tools.error.duplicate' => 'Ein Werkzeug mit diesem Code existiert bereits.',
 ];
