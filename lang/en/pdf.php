@@ -49,4 +49,5 @@ return [
     'pdf.oee.trend.title' => 'Daily OEE trend',
     'pdf.oee.col.date' => 'Date',
     'pdf.oee.average' => 'Average OEE: {value}',
+    'pdf.common.live_note' => 'Syntraiq MES — live document.',
 ];

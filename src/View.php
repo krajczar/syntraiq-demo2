@@ -4,6 +4,15 @@ declare(strict_types=1);
 /** Közös felületi keret: oldalsáv, fejléc, sötét mód. Nyelvváltó nincs: nyelvet csak belépéskor lehet választani. */
 final class View
 {
+    /** Mód szerinti tagline kulcs (demo: „Demo 2.0”, live: éles rendszer). */
+    public static function taglineKey(): string
+    {
+        global $db;
+        return isset($db) && SystemMode::isLive($db)
+            ? 'common.app.tagline_live'
+            : 'common.app.tagline';
+    }
+
     public static function header(string $titleKey, string $active): void
     {
         global $i18n, $lang;
@@ -52,7 +61,7 @@ final class View
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <span class="logo" aria-hidden="true">S</span>
-      <span class="brand-text"><strong><?= t('common.app.name') ?></strong><small><?= t('common.app.tagline') ?></small></span>
+      <span class="brand-text"><strong><?= t('common.app.name') ?></strong><small><?= t(self::taglineKey()) ?></small></span>
     </div>
     <nav aria-label="<?= t('common.nav.label') ?>">
       <?php foreach ($nav as [$key, $url, $label, $icon]): ?>
@@ -89,9 +98,13 @@ final class View
 
     public static function footer(): void
     {
+        global $db;
+        $footerKey = isset($db) && SystemMode::isLive($db)
+            ? 'common.footer.live'
+            : 'common.footer.demo';
         ?>
     </main>
-    <footer class="footer"><?= t('common.footer.demo') ?></footer>
+    <footer class="footer"><?= t($footerKey) ?></footer>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

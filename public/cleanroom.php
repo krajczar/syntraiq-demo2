@@ -129,6 +129,7 @@ View::header('cleanroom.title', 'cleanroom');
 <?php if ($notice): ?><p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p><?php endif; ?>
 <?php foreach ($errors as $error): ?><p class="notice error"><?= e($error) ?></p><?php endforeach; ?>
 <p class="muted"><?= t('cleanroom.intro') ?></p>
+<p><a class="btn primary" href="/cleanroom-extensions.php"><?= t('cleanext.title') ?></a></p>
 
 <section class="kpi-grid">
   <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.kpi.rooms') ?></span>

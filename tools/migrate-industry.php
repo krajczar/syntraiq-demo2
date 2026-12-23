@@ -5,10 +5,28 @@ declare(strict_types=1);
  * (idempotens migráció, 2026-12-23). Mintaadat csak üres táblába kerül.
  * Használat a szerveren: php tools/migrate-industry.php
  * A seed.php is ezt hívja a törzsadatok betöltése után.
+ *
+ * Rendszer-mód: live (éles) módban a migráció csak sémát hoz létre,
+ * mintaadatot nem tölt vissza — különben egy frissítés a nullázott
+ * éles rendszerbe demó adatot vinne. A $withSampleData paraméterrel
+ * a hívó felülírhatja (a demó-seed kifejezetten true-t ad).
  */
 
-function industry_migrate(PDO $pdo): void
+function industry_migrate(PDO $pdo, ?bool $withSampleData = null): void
 {
+    if ($withSampleData === null) {
+        $withSampleData = true;
+        try {
+            $stmt = $pdo->prepare(
+                "SELECT setting_value FROM settings WHERE setting_key = 'app_mode'"
+            );
+            $stmt->execute();
+            $withSampleData = $stmt->fetchColumn() !== 'live';
+        } catch (PDOException) {
+            // Nincs settings tábla (telepítés előtt): demó alapértelmezés.
+            $withSampleData = true;
+        }
+    }
     $schema = [
         "CREATE TABLE IF NOT EXISTS material_lots (
             id INT AUTO_INCREMENT PRIMARY KEY,
@@ -144,6 +162,11 @@ function industry_migrate(PDO $pdo): void
     }
 
     $count = fn(string $table): int => (int)$pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+    if (!$withSampleData) {
+        // Live mód: minden mintaadat-blokk „nem üres táblát” lát, így csak
+        // a séma (CREATE TABLE IF NOT EXISTS) fut le, adat nem kerül be.
+        $count = fn(string $table): int => 1;
+    }
     $idBy = function (string $table, string $code) use ($pdo): ?int {
         $stmt = $pdo->prepare("SELECT id FROM $table WHERE code = ?");
         $stmt->execute([$code]);
@@ -721,9 +744,12 @@ function industry_migrate(PDO $pdo): void
 }
 
 if (PHP_SAPI === 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
-    define('APP_ROOT', dirname(__DIR__));
+    if (!defined('APP_ROOT')) {
+        define('APP_ROOT', dirname(__DIR__));
+    }
     require APP_ROOT . '/src/Industry.php';
-    $config = require APP_ROOT . '/config.php';
+    $configFile = APP_ROOT . '/config.php';
+    $config = require is_file($configFile) ? $configFile : APP_ROOT . '/config.example.php';
     $db = $config['db'];
     $pdo = new PDO(
         sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $db['host'], $db['port'], $db['name']),
@@ -732,5 +758,5 @@ if (PHP_SAPI === 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) 
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
     industry_migrate($pdo);
-    echo "Autóipari + tisztateres migráció kész.\n";
+    echo "Autóipari + tisztateres migráció kész (live módban csak séma, mintaadat nélkül).\n";
 }

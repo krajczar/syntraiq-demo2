@@ -49,4 +49,9 @@ Részletek a Syntraiq felületén.
 
 Üdvözlettel:
 Syntraiq MES',
+    'emails.note_live' => 'E-mail sablonok előnézete a munkamenet nyelvén. Éles mód: valódi e-mail küldés nincs bekötve, a küldés továbbra is szimulált és naplózott.',
+    'emails.action.send_live' => 'Küldés szimulálása',
+    'emails.sent_live' => 'Szimulált küldés naplózva (valódi e-mail nem ment ki): {template} → {recipient}',
+    'emails.log.title_live' => 'Szimulált küldések naplója',
+    'emails.log.empty_live' => 'Még nincs szimulált küldés.',
 ];

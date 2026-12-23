@@ -26,4 +26,5 @@ return [
     'auth.change_password.error_short' => '새 비밀번호는 최소 10자여야 합니다.',
     'auth.change_password.error_mismatch' => '두 새 비밀번호가 일치하지 않습니다.',
     'auth.change_password.error_same' => '새 비밀번호는 현재 비밀번호와 같을 수 없습니다.',
+    'auth.login.subtitle_live' => 'Syntraiq MES 운영 시스템',
 ];

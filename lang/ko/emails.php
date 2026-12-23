@@ -49,4 +49,9 @@ Syntraiq MES',
 
 감사합니다.
 Syntraiq MES',
+    'emails.note_live' => '세션 언어로 이메일 템플릿을 미리 봅니다. 운영 모드: 실제 이메일 발송은 연결되어 있지 않으며, 발송은 여전히 시뮬레이션되어 기록됩니다.',
+    'emails.action.send_live' => '발송 시뮬레이션',
+    'emails.sent_live' => '시뮬레이션 발송이 기록되었습니다(실제 이메일은 발송되지 않음): {template} → {recipient}',
+    'emails.log.title_live' => '시뮬레이션 발송 로그',
+    'emails.log.empty_live' => '아직 시뮬레이션 발송이 없습니다.',
 ];

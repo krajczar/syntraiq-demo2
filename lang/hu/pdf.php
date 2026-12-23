@@ -49,4 +49,5 @@ return [
     'pdf.oee.trend.title' => 'OEE alakulása naponta',
     'pdf.oee.col.date' => 'Dátum',
     'pdf.oee.average' => 'Átlagos OEE: {value}',
+    'pdf.common.live_note' => 'Syntraiq MES — éles dokumentum.',
 ];

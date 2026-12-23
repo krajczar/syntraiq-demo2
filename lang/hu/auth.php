@@ -26,4 +26,5 @@ return [
     'auth.change_password.error_short' => 'Az új jelszó legalább 10 karakter legyen.',
     'auth.change_password.error_mismatch' => 'A két új jelszó nem egyezik.',
     'auth.change_password.error_same' => 'Az új jelszó nem lehet azonos a jelenlegivel.',
+    'auth.login.subtitle_live' => 'Syntraiq MES éles rendszer',
 ];

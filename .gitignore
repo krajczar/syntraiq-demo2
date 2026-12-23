@@ -1,6 +1,11 @@
 config.php
+.env
 storage/logs/*
 !storage/logs/.gitkeep
+storage/backups/
+storage/uploads/
+storage/machine-tokens.txt
+storage/jenci-initial-password.txt
 *.log
 .DS_Store
 vendor/

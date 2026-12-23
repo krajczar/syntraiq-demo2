@@ -49,4 +49,5 @@ return [
     'pdf.oee.trend.title' => '일자별 OEE 추이',
     'pdf.oee.col.date' => '날짜',
     'pdf.oee.average' => '평균 OEE: {value}',
+    'pdf.common.live_note' => 'Syntraiq MES — 운영 문서.',
 ];

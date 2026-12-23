@@ -26,4 +26,5 @@ return [
     'auth.change_password.error_short' => 'The new password must be at least 10 characters.',
     'auth.change_password.error_mismatch' => 'The two new passwords do not match.',
     'auth.change_password.error_same' => 'The new password cannot be the same as the current one.',
+    'auth.login.subtitle_live' => 'Syntraiq MES live system',
 ];

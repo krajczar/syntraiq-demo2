@@ -300,6 +300,7 @@ View::header('automotive.title', 'automotive');
 <?php if ($notice): ?><p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p><?php endif; ?>
 <?php foreach ($errors as $error): ?><p class="notice error"><?= e($error) ?></p><?php endforeach; ?>
 <p class="muted"><?= t('automotive.intro') ?></p>
+<p><a class="btn primary" href="/automotive-extensions.php"><?= t('autoext.title') ?></a></p>
 
 <section class="kpi-grid">
   <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.material_lots') ?></span>

@@ -16,12 +16,17 @@ if ($choice !== 'default' && !in_array($choice, $availableLangs, true)) {
     $choice = 'default';
 }
 
+$isDemo = SystemMode::isDemo($db);
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     $role = (string)($_POST['role'] ?? '');
-    if (in_array($role, ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'], true)) {
+    // Szerepkörös egykattintásos belépés csak demo módban; live módban
+    // szerveroldalon is tiltott, nem csak a gombok hiányoznak.
+    if ($isDemo && in_array($role, ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'], true)) {
         $user = Data::findUser($db, $role);
+    } elseif ($role !== '') {
+        $user = null;
     } else {
         $user = Data::findUser($db, trim((string)($_POST['username'] ?? '')));
         if ($user && !password_verify((string)($_POST['password'] ?? ''), $user['password_hash'])) {
@@ -65,10 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <main class="login-card card">
   <div class="brand center">
     <span class="logo" aria-hidden="true">S</span>
-    <span class="brand-text"><strong><?= t('common.app.name') ?></strong><small><?= t('common.app.tagline') ?></small></span>
+    <span class="brand-text"><strong><?= t('common.app.name') ?></strong><small><?= t(View::taglineKey()) ?></small></span>
   </div>
   <h1><?= t('auth.login.title') ?></h1>
-  <p class="muted"><?= t('auth.login.subtitle') ?></p>
+  <p class="muted"><?= t($isDemo ? 'auth.login.subtitle' : 'auth.login.subtitle_live') ?></p>
   <div class="lang-switch center" role="group" aria-label="<?= t('auth.login.language') ?>">
     <a class="<?= $choice === 'default' ? 'active' : '' ?>" href="?lang=default"><?= t('auth.login.language_default') ?></a>
     <?php foreach ($availableLangs as $code): ?>
@@ -80,13 +85,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?= csrf_field() ?>
     <input type="hidden" name="language" value="<?= e($choice) ?>">
     <label><?= t('auth.login.username') ?>
-      <input type="text" name="username" autocomplete="username" value="demo" required>
+      <input type="text" name="username" autocomplete="username"<?= $isDemo ? ' value="demo"' : '' ?> required>
     </label>
     <label><?= t('auth.login.password') ?>
-      <input type="password" name="password" autocomplete="current-password" value="demo" required>
+      <input type="password" name="password" autocomplete="current-password"<?= $isDemo ? ' value="demo"' : '' ?> required>
     </label>
     <button class="btn primary wide" type="submit"><?= t('auth.login.submit') ?></button>
   </form>
+  <?php if ($isDemo): ?>
   <p class="muted small"><?= t('auth.login.demo_hint') ?></p>
   <form method="post" class="role-row">
     <?= csrf_field() ?>
@@ -95,6 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <button class="btn ghost" type="submit" name="role" value="<?= e($role) ?>"><?= t('common.role.' . $role) ?></button>
     <?php endforeach; ?>
   </form>
+  <?php endif; ?>
 </main>
 </body>
 </html>

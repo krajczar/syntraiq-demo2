@@ -47,12 +47,22 @@ nem szabad élesíteni.
 
 ## Telepítés
 
-1. `config.example.php` másolása `config.php` néven, DB adatok kitöltése.
+On-premise (saját szerveres) telepítés Dockerrel vagy natívan,
+rendszer-mód (demo/live), nullázó, mentés/visszaállítás és offline
+működés: **[docs/ONPREMISE.md](docs/ONPREMISE.md)**
+(angolul: [docs/ONPREMISE.en.md](docs/ONPREMISE.en.md)).
+
+Gyors demó telepítés:
+
+1. `config.example.php` másolása `config.php` néven, DB adatok kitöltése
+   (vagy `DB_HOST`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` környezeti változók).
 2. `composer install` — mPDF a PDF-generáláshoz (a `vendor/` nem kerül
    repóba). Koreai PDF-hez rendszer-betűtípus kell: `fonts-nanum`
    csomag (Nanum Gothic, `/usr/share/fonts/truetype/nanum/`).
-3. `php tools/seed.php` — adatbázis és mintaadat létrehozása
-   (visszaállítás is ezzel történik; a táblákat újralétrehozza).
+3. `php tools/install.php --mode=demo` — séma, mintaadat és jenci
+   szuperadmin létrehozása (éleshez `--mode=live`, mintaadat nélkül).
+   A `php tools/seed.php` továbbra is elérhető mintaadat-visszaállításra,
+   de táblákat dob újra és live módban `--force-demo` nélkül nem fut.
 4. Webroot: `public/`.
 
 ## Demó belépés
@@ -320,3 +330,27 @@ hosszabb kiesés utáni nagy delta-köteg sem akad el az edge-en. Az
 `edge_health` tábla a demóban), az életjelet a `last_seen_at` mutatja.
 A folyamatparaméterek (nyomás, hőmérséklet stb.) nem kerülnek be a
 `telemetry` táblába.
+
+## Bővítések, on-premise és nullázó (2026-12-23)
+
+- **Autóipari bővítések** (`/automotive-extensions.php`): fájlszintű
+  EDIFACT DELFOR/DESADV generálás és import, SSCC/VDA 4994 jellegű
+  címke ZPL letöltéssel, PPAP dokumentumcsatolás biztonságos
+  feltöltéssel, PFMEA–control plan–MSA élő kapcsolatok, beszállítói
+  PPAP/SCAR és CSR nyilvántartás.
+- **Tisztatér-bővítések és SPC** (`/cleanroom-extensions.php`):
+  tokenes környezeti szenzor-API (`/api/cleanroom-sensor.php`),
+  trendgrafikon határvonalakkal, mikrobiológiai monitoring
+  mintavételi pontokkal és eredményekkel, SPC individuals
+  szabályozókártya Cp/Cpk és Pp/Ppk értékekkel, Western Electric
+  szabályokkal.
+- **On-premise telepítés:** Docker Compose vagy natív PHP/MariaDB
+  telepítés, részletek: `docs/ONPREMISE.md` (angolul:
+  `docs/ONPREMISE.en.md`). Futás közben nincs felhőfüggőség;
+  valódi e-mail küldés és EDI szolgáltatói kapcsolat nincs bekötve.
+- **Nullázó / éles mód:** a Beállítások oldalon kizárólag a `jenci`
+  szuperadmin indíthatja jelszóval és gépelt megerősítéssel. Előtte
+  automatikus SQL mentés készül a `storage/backups/` alá; minden
+  üzleti adat és demó felhasználó törlődik, a beállítások és a
+  `jenci` fiók megmarad, a rendszer live módba kapcsol. Ugyaninnen
+  a demó mintaadatok is visszaállíthatók, szintén mentéssel.

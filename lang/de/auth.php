@@ -26,4 +26,5 @@ return [
     'auth.change_password.error_short' => 'Das neue Passwort muss mindestens 10 Zeichen lang sein.',
     'auth.change_password.error_mismatch' => 'Die beiden neuen Passwörter stimmen nicht überein.',
     'auth.change_password.error_same' => 'Das neue Passwort darf nicht mit dem aktuellen übereinstimmen.',
+    'auth.login.subtitle_live' => 'Syntraiq MES Echtsystem',
 ];

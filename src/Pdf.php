@@ -196,7 +196,8 @@ final class Pdf
 
     private static function render(string $title, string $bodyHtml): string
     {
-        global $fmt, $lang;
+        global $fmt, $lang, $db;
+        $isLive = isset($db) && SystemMode::isLive($db);
         $autoload = APP_ROOT . '/vendor/autoload.php';
         if (!is_file($autoload)) {
             throw new RuntimeException('mPDF nincs telepítve (composer install szükséges).');
@@ -230,11 +231,11 @@ final class Pdf
         $mpdf->SetHTMLHeader(
             '<div style="border-bottom:2px solid #2563eb;padding-bottom:6px;">'
             . '<strong style="color:#2563eb;font-size:14pt;">' . t('common.app.name') . '</strong> '
-            . '<span style="color:#64748b;">' . t('common.app.tagline') . '</span></div>'
+            . '<span style="color:#64748b;">' . t(View::taglineKey()) . '</span></div>'
         );
         $mpdf->SetHTMLFooter(
             '<div style="border-top:1px solid #cbd5e1;padding-top:6px;color:#64748b;font-size:8pt;">'
-            . t('pdf.common.demo_note') . ' &nbsp;|&nbsp; '
+            . t($isLive ? 'pdf.common.live_note' : 'pdf.common.demo_note') . ' &nbsp;|&nbsp; '
             . t('pdf.common.page', ['page' => '{PAGENO}', 'pages' => '{nbpg}'])
             . '</div>'
         );

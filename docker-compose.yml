@@ -1,0 +1,73 @@
+# Syntraiq on-premise: nginx + php-fpm + MariaDB.
+# Indítás: cp .env.example .env (jelszavak kitöltése), majd
+#   docker compose up -d --build
+# Részletek: docs/ONPREMISE.md
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-syntraiq}
+      MARIADB_USER: ${DB_USER:-syntraiq}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Állítsd be a DB_PASSWORD értékét a .env fájlban}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Állítsd be a DB_ROOT_PASSWORD értékét a .env fájlban}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_hungarian_ci
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # Az adatbázis alapból nem érhető el kívülről. Ha mégis kell
+    # (pl. külső mentés), csak localhostra nyisd meg:
+    # ports:
+    #   - "127.0.0.1:3306:3306"
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-syntraiq}
+      DB_USER: ${DB_USER:-syntraiq}
+      DB_PASSWORD: ${DB_PASSWORD:?Állítsd be a DB_PASSWORD értékét a .env fájlban}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Budapest}
+      # Csak az első telepítésre érvényes (üres adatbázis):
+      # demo = mintaadatokkal, live = üres éles rendszer.
+      APP_MODE: ${APP_MODE:-demo}
+      APP_COMPANY: ${APP_COMPANY:-}
+      INSTALL_ON_START: ${INSTALL_ON_START:-1}
+    volumes:
+      - app-storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    command: ["nginx", "-g", "daemon off;"]
+    environment:
+      INSTALL_ON_START: "0"
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - app-storage:/var/www/html/storage:ro
+    depends_on:
+      - app
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/login.php"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db-data:
+  app-storage:

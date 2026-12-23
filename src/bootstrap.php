@@ -9,6 +9,7 @@ require APP_ROOT . '/src/Data.php';
 require APP_ROOT . '/src/View.php';
 require APP_ROOT . '/src/Auth.php';
 require APP_ROOT . '/src/Industry.php';
+require_once APP_ROOT . '/src/SystemMode.php';
 
 $configFile = APP_ROOT . '/config.php';
 $config = is_file($configFile) ? require $configFile : require APP_ROOT . '/config.example.php';
@@ -57,6 +58,8 @@ if (!empty($_SESSION['user'])) {
 $i18n = new I18n($lang, $langDir, APP_ROOT . '/storage/logs/missing-lang.log');
 $fmt = new Format($lang);
 $db = Data::connect($config['db']);
+// Rendszer-mód (demo/live) a settings táblából; alapértelmezés: demo.
+$appMode = SystemMode::mode($db);
 
 function t(string $key, array $params = []): string
 {

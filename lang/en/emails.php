@@ -49,4 +49,9 @@ Details on the Syntraiq interface.
 
 Best regards,
 Syntraiq MES',
+    'emails.note_live' => 'Preview of e-mail templates in the session language. Live mode: real e-mail sending is not connected; sending is still simulated and logged.',
+    'emails.action.send_live' => 'Simulate sending',
+    'emails.sent_live' => 'Simulated sending logged (no real e-mail was sent): {template} → {recipient}',
+    'emails.log.title_live' => 'Simulated sending log',
+    'emails.log.empty_live' => 'No simulated sending yet.',
 ];

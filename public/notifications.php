@@ -25,7 +25,10 @@ foreach ($tasks as $row) {
     }
 }
 $task ??= $tasks[0] ?? null;
-$recipient = $user['display_name'] . ' (' . $user['username'] . '@demo.syntraiq.eu)';
+$isDemo = SystemMode::isDemo($db);
+$recipient = $isDemo
+    ? $user['display_name'] . ' (' . $user['username'] . '@demo.syntraiq.eu)'
+    : $user['display_name'] . ' (' . $user['username'] . ')';
 
 $params = [
     'andon' => [
@@ -59,7 +62,8 @@ $logFile = APP_ROOT . '/storage/logs/mail.log';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     Auth::requireWrite('notifications');
-    // Demó: valódi küldés nincs, csak naplózás (storage/logs/mail.log).
+    // Valódi e-mail küldés egyik módban sincs bekötve: csak naplózás
+    // (storage/logs/mail.log). A feliratok ezt mindkét módban jelzik.
     $dir = dirname($logFile);
     if (!is_dir($dir)) {
         @mkdir($dir, 0775, true);
@@ -69,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         date('c') . "\tSIMULATED\t{$lang}\t{$selected}\t{$recipient}\t{$subject}\n",
         FILE_APPEND | LOCK_EX
     );
-    $notice = t('emails.sent', ['template' => t('emails.' . $selected . '.name'), 'recipient' => $recipient]);
+    $notice = t($isDemo ? 'emails.sent' : 'emails.sent_live', ['template' => t('emails.' . $selected . '.name'), 'recipient' => $recipient]);
 }
 $logLines = is_file($logFile)
     ? array_slice(array_filter(explode("\n", (string)file_get_contents($logFile))), -10)
@@ -77,7 +81,7 @@ $logLines = is_file($logFile)
 
 View::header('emails.title', 'notifications');
 ?>
-<p class="muted"><?= t('emails.note') ?></p>
+<p class="muted"><?= t($isDemo ? 'emails.note' : 'emails.note_live') ?></p>
 <?php if ($notice): ?>
 <p class="notice success" data-toast="<?= e(html_entity_decode($notice, ENT_QUOTES, 'UTF-8')) ?>"><?= $notice ?></p>
 <?php endif; ?>
@@ -103,15 +107,15 @@ View::header('emails.title', 'notifications');
   <?php if (Auth::canWrite('notifications')): ?>
 <form method="post" action="/notifications.php?template=<?= e($selected) ?>">
     <?= csrf_field() ?>
-    <button class="btn primary" type="submit"><?= t('emails.action.send_demo') ?></button>
+    <button class="btn primary" type="submit"><?= t($isDemo ? 'emails.action.send_demo' : 'emails.action.send_live') ?></button>
   </form>
 <?php endif; ?>
 </section>
 
 <section class="card">
-  <h2><?= t('emails.log.title') ?></h2>
+  <h2><?= t($isDemo ? 'emails.log.title' : 'emails.log.title_live') ?></h2>
   <?php if (!$logLines): ?>
-  <p class="muted"><?= t('emails.log.empty') ?></p>
+  <p class="muted"><?= t($isDemo ? 'emails.log.empty' : 'emails.log.empty_live') ?></p>
   <?php else: ?>
   <ul>
     <?php foreach (array_reverse($logLines) as $line): ?>

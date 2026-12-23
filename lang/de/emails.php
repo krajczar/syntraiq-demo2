@@ -49,4 +49,9 @@ Details in der Syntraiq-Oberfläche.
 
 Mit freundlichen Grüßen
 Syntraiq MES',
+    'emails.note_live' => 'Vorschau der E-Mail-Vorlagen in der Sitzungssprache. Live-Modus: Echter E-Mail-Versand ist nicht angebunden; der Versand wird weiterhin simuliert und protokolliert.',
+    'emails.action.send_live' => 'Versand simulieren',
+    'emails.sent_live' => 'Simulierter Versand protokolliert (keine echte E-Mail gesendet): {template} → {recipient}',
+    'emails.log.title_live' => 'Protokoll der simulierten Versendungen',
+    'emails.log.empty_live' => 'Noch kein simulierter Versand.',
 ];

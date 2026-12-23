@@ -1,25 +1,31 @@
 <?php
 declare(strict_types=1);
 /**
- * Demó adatbázis létrehozása és mintaadat betöltése (visszaállítás is ez).
- * Használat a szerveren: php tools/seed.php
- * A táblákat eldobja és újra létrehozza — csak demó környezetben futtasd!
+ * Demó séma és mintaadat betöltése.
+ *
+ * Kétféleképpen használható:
+ * - CLI: php tools/seed.php — a táblákat eldobja és újra létrehozza,
+ *   mintaadattal. Csak demó környezetben! Live módban figyelmeztet és
+ *   --force-demo nélkül nem fut (a jenci fiókot is törli, utána a
+ *   tools/create-superadmin.php hozza létre újra).
+ * - Include: syntraiq_seed_demo($pdo, $options) — webes demo-
+ *   visszaállítás (FactoryReset::restoreDemo) és a telepítő hívja.
+ *   Include esetén nem exitel és nem definiál konstansokat.
+ *
+ * Opciók:
+ * - preserve_system (bool): nem dob el táblát, csak CREATE IF NOT
+ *   EXISTS; a settings sorai INSERT IGNORE-ral kerülnek be, így a
+ *   meglévő szervezeti beállítások és a jenci fiók megmaradnak.
+ *   Feltételezi, hogy az üzleti táblák üresek (a hívó üríti őket).
+ * - schema_only (bool): csak séma (iparági táblákkal), mintaadat
+ *   nélkül — éles telepítéshez.
+ * - app_root (string): alkalmazás gyökere (tokenfájl helye).
  */
-if (PHP_SAPI !== 'cli') {
-    exit("Csak parancssorból futtatható.\n");
-}
-define('APP_ROOT', dirname(__DIR__));
-$config = require APP_ROOT . '/config.php';
-$db = $config['db'];
-
-$pdo = new PDO(
-    sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $db['host'], $db['port']),
-    $db['user'],
-    $db['password'],
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-);
-$pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_hungarian_ci");
-$pdo->exec("USE `{$db['name']}`");
+function syntraiq_seed_demo(PDO $pdo, array $options = []): void
+{
+$preserveSystem = (bool)($options['preserve_system'] ?? false);
+$schemaOnly = (bool)($options['schema_only'] ?? false);
+$appRoot = (string)($options['app_root'] ?? (defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__)));
 
 $schema = [
     'DROP TABLE IF EXISTS lot_genealogy',
@@ -307,7 +313,39 @@ $schema = [
     ) ENGINE=InnoDB",
 ];
 foreach ($schema as $sql) {
+    if ($preserveSystem) {
+        // Megőrző mód: semmit nem dobunk el (settings, jenci, audit marad),
+        // a hiányzó táblák létrejönnek.
+        if (str_starts_with($sql, 'DROP TABLE')) {
+            continue;
+        }
+        $sql = str_replace('CREATE TABLE ', 'CREATE TABLE IF NOT EXISTS ', $sql);
+    }
     $pdo->exec($sql);
+}
+
+if ($schemaOnly) {
+    // Éles telepítés: iparági táblák sémája is kell, mintaadat nem.
+    if (!class_exists('Industry', false)) {
+        require $appRoot . '/src/Industry.php';
+    }
+    if (!function_exists('industry_migrate')) {
+        require $appRoot . '/tools/migrate-industry.php';
+    }
+    industry_migrate($pdo, false);
+    if (!function_exists('auto_extensions_migrate')) {
+        require $appRoot . '/tools/migrate-auto-extensions.php';
+    }
+    if (!function_exists('clean_extensions_migrate')) {
+        require $appRoot . '/tools/migrate-clean-extensions.php';
+    }
+    if (!function_exists('system_migrate')) {
+        require $appRoot . '/tools/migrate-system.php';
+    }
+    auto_extensions_migrate($pdo, false);
+    clean_extensions_migrate($pdo, false);
+    system_migrate($pdo);
+    return;
 }
 
 // Felhasználók — demó jelszó mindenkinél: demo (hash-elve tárolva).
@@ -384,7 +422,7 @@ foreach ($pdo->query('SELECT id, name FROM machines ORDER BY id')->fetchAll(PDO:
     $updToken->execute([hash('sha256', $token), $m['id']]);
     $tokenLines[] = $m['name'] . "\t" . $token;
 }
-$tokenFile = APP_ROOT . '/storage/machine-tokens.txt';
+$tokenFile = $appRoot . '/storage/machine-tokens.txt';
 @mkdir(dirname($tokenFile), 0775, true);
 file_put_contents($tokenFile, implode("\n", $tokenLines) . "\n", LOCK_EX);
 chmod($tokenFile, 0600);
@@ -537,11 +575,15 @@ foreach ([
     $stmt->execute($row);
 }
 
-// Szervezeti alapbeállítások
-$stmt = $pdo->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)');
+// Szervezeti alapbeállítások. Megőrző módban a meglévő értékek maradnak.
+$stmt = $pdo->prepare(
+    ($preserveSystem ? 'INSERT IGNORE' : 'INSERT')
+    . ' INTO settings (setting_key, setting_value) VALUES (?, ?)'
+);
 foreach ([
     ['company_name', 'Syntraiq MES DEMO'],
     ['default_language', 'hu'],
+    ['app_mode', 'demo'],
 ] as $row) {
     $stmt->execute($row);
 }
@@ -661,8 +703,75 @@ foreach ([
         $today->modify($due)->format('Y-m-d')]);
 }
 
-require APP_ROOT . '/src/Industry.php';
-require APP_ROOT . '/tools/migrate-industry.php';
-industry_migrate($pdo);
+if (!class_exists('Industry', false)) {
+    require $appRoot . '/src/Industry.php';
+}
+if (!function_exists('industry_migrate')) {
+    require $appRoot . '/tools/migrate-industry.php';
+}
+// Kifejezetten mintaadattal: demó-seednél ez a cél, akkor is, ha a
+// settingsben még live mód szerepel (demo-visszaállítás közben).
+industry_migrate($pdo, true);
+if (!function_exists('auto_extensions_migrate')) {
+    require $appRoot . '/tools/migrate-auto-extensions.php';
+}
+if (!function_exists('clean_extensions_migrate')) {
+    require $appRoot . '/tools/migrate-clean-extensions.php';
+}
+if (!function_exists('system_migrate')) {
+    require $appRoot . '/tools/migrate-system.php';
+}
+auto_extensions_migrate($pdo, true);
+clean_extensions_migrate($pdo, true);
+system_migrate($pdo);
+}
 
-echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt, ERP (partnerek, raktárak, cikkek, készlet, beszerzés, értékesítés).\n";
+// --- CLI belépési pont (include esetén nem fut) ---
+if (PHP_SAPI === 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    if (!defined('APP_ROOT')) {
+        define('APP_ROOT', dirname(__DIR__));
+    }
+    $configFile = APP_ROOT . '/config.php';
+    $config = require is_file($configFile) ? $configFile : APP_ROOT . '/config.example.php';
+    $db = $config['db'];
+    $forceDemo = in_array('--force-demo', $argv ?? [], true);
+
+    $pdo = new PDO(
+        sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $db['host'], $db['port']),
+        $db['user'],
+        $db['password'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+
+    // Live mód védelme: éles adatot CLI-seeddel véletlenül ne írjunk felül.
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+         WHERE TABLE_SCHEMA = :db AND TABLE_NAME = \'settings\''
+    );
+    $stmt->execute(['db' => $db['name']]);
+    if ((int)$stmt->fetchColumn() > 0) {
+        $stmt = $pdo->prepare(
+            'SELECT setting_value FROM `' . str_replace('`', '``', (string)$db['name'])
+            . '`.settings WHERE setting_key = \'app_mode\''
+        );
+        $stmt->execute();
+        if ($stmt->fetchColumn() === 'live' && !$forceDemo) {
+            fwrite(STDERR, "FIGYELEM: a rendszer LIVE (éles) módban van. A seed minden "
+                . "üzleti adatot és a jenci fiókot is törölné.\n"
+                . "Ha valóban demó mintaadatot akarsz, futtasd így: php tools/seed.php --force-demo\n"
+                . "Éles adat nullázásához a felület veszélyzónája vagy a tools/factory-reset.php való (mentéssel).\n");
+            exit(2);
+        }
+    }
+
+    echo "FIGYELEM: a seed eldobja és újra létrehozza a táblákat mintaadattal; a jenci fiók is törlődik.\n";
+    $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_hungarian_ci");
+    $pdo->exec("USE `{$db['name']}`");
+    syntraiq_seed_demo($pdo);
+
+    require_once APP_ROOT . '/src/SystemMode.php';
+    SystemMode::setMode($pdo, SystemMode::DEMO, 'cli-seed');
+    SystemMode::audit($pdo, 'seed_cli', 'cli-seed');
+    echo "Seed kész (demo mód): felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt, ERP (partnerek, raktárak, cikkek, készlet, beszerzés, értékesítés).\n";
+    echo "A jenci szuperadminhoz: php tools/create-superadmin.php\n";
+}
