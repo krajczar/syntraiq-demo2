@@ -200,3 +200,54 @@ A végpont session nélkül működik, kötegelt prepared INSERT-tel ír a
 `last_seen_at` / állapot / ciklusidő mezőit. Ajánlott ütem: gépenként
 percenként egy köteg; a szerver 100 egyidejű gépre van hangolva
 (MariaDB buffer pool, PHP-FPM pool, nginx kapcsolatok).
+
+## CSV-kompatibilis végpont a meglévő edge eszközökhöz (2026-12-23)
+
+Végpont: `POST /api/upload_csv.php`. A meglévő edge sender
+változtatás nélkül használhatja, csak az `ENDPOINT` és a token
+cserélendő rajta:
+
+```
+ENDPOINT=https://demo2.syntraiq.eu/api/upload_csv.php
+TOKEN=<a gép Demo 2.0 tokenje>
+```
+
+Hitelesítés az 1.0-val azonos módon `X-API-KEY: <token>` fejléccel
+(elfogadja az `Authorization: Bearer` és `X-Machine-Token` fejlécet
+is); a token ugyanaz a gépenkénti tokenrendszer, mint a JSON
+végpontnál (`php tools/machine-token.php "ENGEL 120/1"`, hash tárolva).
+
+Törzs: az ENGEL CSV export nyersen, multipart `file` mezőben vagy
+`Content-Encoding: gzip` tömörítéssel (delta sender); a sender
+`X-Edge-*` heartbeat fejlécei elfogadottak. Felismert alakok:
+fejlécsoros export (metaadat-sorok, mezőnév-sor `[SZx]`/`[ZUs]`/`[ASZ]`
+kódokkal, mértékegység-sor, adatsorok) és definíciós blokkos
+("Parameterliste") export; `;` elválasztó, magyar tizedesvessző,
+idézőjeles mezők. A sorokból `telemetry` események lesznek
+(`ts`, `cycle_time` a `[ZUs]`-ból, `shot_counter` a `[SZx]`-ből,
+kumulált selejt `[ASZ]` kötegen belüli deltával, jó darab a
+löket-deltából fészekszám nélkül). Ismételt sorok (keepalive,
+újraküldés) nem duplikálódnak, csak a `last_seen_at` frissül.
+
+Válasz: `200 {"status":"accepted","accepted":n,"duplicates":d,"skipped":s,"machine_id":id}`.
+
+```bash
+curl -X POST https://demo2.syntraiq.eu/api/upload_csv.php \
+  -H "X-API-KEY: <GÉP_TOKEN>" \
+  -H "Content-Type: text/csv" \
+  --data-binary @engel.csv
+# gzip-elt delta-köteg:
+gzip -c engel.csv | curl -X POST https://demo2.syntraiq.eu/api/upload_csv.php \
+  -H "X-API-KEY: <GÉP_TOKEN>" -H "Content-Encoding: gzip" --data-binary @-
+```
+
+Eltérések az 1.0-tól, szándékosan: ismeretlen tokenre `401` és nem
+jön létre `pending_registration` gép; nincs raw queue/worker, a
+sorok azonnal beíródnak; méretkorlát 5 MB (mint az 1.0 ingest), de
+egy kérésből legfeljebb az utolsó 1000 adatsor íródik be, a régebbi
+kihagyott sorok száma a válasz `skipped` mezőjében szerepel, így egy
+hosszabb kiesés utáni nagy delta-köteg sem akad el az edge-en. Az
+`X-Edge-*` heartbeat adatok nem tárolódnak külön (nincs
+`edge_health` tábla a demóban), az életjelet a `last_seen_at` mutatja.
+A folyamatparaméterek (nyomás, hőmérséklet stb.) nem kerülnek be a
+`telemetry` táblába.
