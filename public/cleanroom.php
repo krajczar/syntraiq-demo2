@@ -51,6 +51,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'exit') {
             Industry::closeEntry($db, (int)($_POST['id'] ?? 0));
             $notice = t('cleanroom.entry.exited');
+        } elseif ($action === 'clearance') {
+            Industry::createLineClearance($db,
+                (int)($_POST['cleanroom_id'] ?? 0) ?: null,
+                (int)($_POST['machine_id'] ?? 0) ?: null,
+                trim((string)($_POST['from_product'] ?? '')),
+                trim((string)($_POST['to_product'] ?? '')),
+                [
+                    'prev_removed' => !empty($_POST['prev_removed']),
+                    'docs_updated' => !empty($_POST['docs_updated']),
+                    'labels_removed' => !empty($_POST['labels_removed']),
+                    'material_cleared' => !empty($_POST['material_cleared']),
+                    'cleaning_done' => !empty($_POST['cleaning_done']),
+                ],
+                trim((string)($_POST['performed_by'] ?? '')) ?: ($_SESSION['user']['display_name'] ?? ''));
+            $notice = t('cleanroom.clearance.saved');
+        } elseif ($action === 'clearance_approve' || $action === 'clearance_reject') {
+            $error = Industry::approveLineClearance($db, (int)($_POST['id'] ?? 0),
+                trim((string)($_POST['verified_by'] ?? '')) ?: ($_SESSION['user']['display_name'] ?? ''),
+                $action === 'clearance_approve');
+            if ($error !== null) {
+                $errors[] = t('cleanroom.clearance.error.' . $error);
+            } else {
+                $notice = t($action === 'clearance_approve'
+                    ? 'cleanroom.clearance.approved' : 'cleanroom.clearance.rejected');
+            }
+        } elseif ($action === 'cleaning') {
+            Industry::createCleaningLog($db,
+                (int)($_POST['cleanroom_id'] ?? 0) ?: null,
+                trim((string)($_POST['method'] ?? '')),
+                trim((string)($_POST['agent'] ?? '')),
+                trim((string)($_POST['performed_by'] ?? '')) ?: ($_SESSION['user']['display_name'] ?? ''),
+                trim((string)($_POST['verified_by'] ?? '')),
+                (string)($_POST['next_due_date'] ?? '') ?: null);
+            $notice = t('cleanroom.cleaning.saved');
         }
     } catch (PDOException) {
         $errors[] = t('cleanroom.error.duplicate');
@@ -62,6 +96,12 @@ $readings = Industry::readings($db);
 $entries = Industry::entries($db);
 $inside = count(array_filter($entries, fn($e) => empty($e['exited_at'])));
 $alerts = count(array_filter($readings, fn($r) => $r['result'] !== 'ok'));
+$clearances = Industry::lineClearances($db);
+$cleaningLogs = Industry::cleaningLogs($db);
+$machines = Data::machines($db);
+$pendingClearances = count(array_filter($clearances, fn($c) => $c['status'] === 'pending'));
+$cleaningDue = count(array_filter($cleaningLogs,
+    fn($c) => $c['next_due_date'] && $c['next_due_date'] <= date('Y-m-d', strtotime('+1 day'))));
 $canWrite = Auth::canWrite('cleanroom');
 
 View::header('cleanroom.title', 'cleanroom');
@@ -77,6 +117,10 @@ View::header('cleanroom.title', 'cleanroom');
     <span class="kpi-value"><?= $fmt->number($inside) ?></span></article>
   <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.kpi.alerts') ?></span>
     <span class="kpi-value"><?= $fmt->number($alerts) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.kpi.clearance_pending') ?></span>
+    <span class="kpi-value"><?= $fmt->number($pendingClearances) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.kpi.cleaning_due') ?></span>
+    <span class="kpi-value"><?= $fmt->number($cleaningDue) ?></span></article>
 </section>
 
 <section class="grid-2">
@@ -161,6 +205,66 @@ View::header('cleanroom.title', 'cleanroom');
   </table>
 </section>
 
+
+<section class="card table-card">
+  <h2><?= t('cleanroom.clearance.title') ?></h2>
+  <p class="muted"><?= t('cleanroom.clearance.help') ?></p>
+  <table>
+    <thead><tr><th><?= t('cleanroom.col.room') ?></th><th><?= t('cleanroom.col.machine') ?></th>
+    <th><?= t('cleanroom.col.from_product') ?></th><th><?= t('cleanroom.col.to_product') ?></th>
+    <th><?= t('cleanroom.col.checklist') ?></th><th><?= t('cleanroom.col.performed_by') ?></th>
+    <th><?= t('cleanroom.col.verified_by') ?></th><th><?= t('cleanroom.col.status') ?></th>
+    <?php if ($canWrite): ?><th><?= t('cleanroom.col.actions') ?></th><?php endif; ?></tr></thead>
+    <tbody>
+    <?php foreach ($clearances as $lc):
+        $checks = [(int)$lc['prev_removed'], (int)$lc['docs_updated'], (int)$lc['labels_removed'],
+                   (int)$lc['material_cleared'], (int)$lc['cleaning_done']];
+        $done = array_sum($checks); ?>
+    <tr><td><?= e($lc['room_code'] ?? '—') ?></td><td><?= e($lc['machine_name'] ?? '—') ?></td>
+    <td><?= e($lc['from_product']) ?></td><td><?= e($lc['to_product']) ?></td>
+    <td><?= $done ?>/5</td><td><?= e($lc['performed_by']) ?></td>
+    <td><?= e($lc['verified_by'] ?: '—') ?></td>
+    <td><span class="badge <?= $lc['status'] === 'approved' ? 'st-done'
+        : ($lc['status'] === 'rejected' ? 'st-maintenance' : 'st-setup') ?>">
+        <?= t('cleanroom.clearance.status.' . $lc['status']) ?></span></td>
+    <?php if ($canWrite): ?><td>
+      <?php if ($lc['status'] === 'pending'): ?>
+      <form method="post" class="inline-form" novalidate><?= csrf_field() ?>
+        <input type="hidden" name="id" value="<?= (int)$lc['id'] ?>">
+        <input type="text" name="verified_by" style="width:9rem"
+               placeholder="<?= t('cleanroom.col.verified_by') ?>"
+               aria-label="<?= t('cleanroom.col.verified_by') ?>">
+        <button class="btn ghost" type="submit" name="action" value="clearance_approve"><?= t('cleanroom.clearance.approve') ?></button>
+        <button class="btn ghost" type="submit" name="action" value="clearance_reject"><?= t('cleanroom.clearance.reject') ?></button>
+      </form>
+      <?php endif; ?>
+    </td><?php endif; ?></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('cleanroom.cleaning.title') ?></h2>
+  <p class="muted"><?= t('cleanroom.cleaning.help') ?></p>
+  <table>
+    <thead><tr><th><?= t('cleanroom.col.room') ?></th><th><?= t('cleanroom.col.method') ?></th>
+    <th><?= t('cleanroom.col.agent') ?></th><th><?= t('cleanroom.col.performed_by') ?></th>
+    <th><?= t('cleanroom.col.verified_by') ?></th><th><?= t('cleanroom.col.cleaned_at') ?></th>
+    <th><?= t('cleanroom.col.next_due') ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($cleaningLogs as $log):
+        $overdue = $log['next_due_date'] && $log['next_due_date'] <= date('Y-m-d'); ?>
+    <tr><td><?= e($log['room_code'] ?? '—') ?></td><td><?= e($log['method']) ?></td>
+    <td><?= e($log['agent']) ?></td><td><?= e($log['performed_by']) ?></td>
+    <td><?= e($log['verified_by'] ?: '—') ?></td>
+    <td><?= $fmt->dateTime($log['cleaned_at']) ?></td>
+    <td><?= $overdue ? '<span class="badge st-maintenance">' : '' ?><?= $fmt->date($log['next_due_date']) ?><?= $overdue ? '</span>' : '' ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
 <?php if ($canWrite): ?>
 <section class="card">
   <h2><?= t('cleanroom.new.title') ?></h2>
@@ -212,6 +316,44 @@ View::header('cleanroom.title', 'cleanroom');
       <label><?= t('cleanroom.field.humidity_min') ?><input type="number" name="humidity_min" step="0.1" value="30"></label>
       <label><?= t('cleanroom.field.humidity_max') ?><input type="number" name="humidity_max" step="0.1" value="60"></label>
       <label><?= t('cleanroom.field.pressure_min') ?><input type="number" name="pressure_min" step="0.1" value="5"></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('cleanroom.clearance.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="clearance">
+      <label><?= t('cleanroom.col.room') ?><select name="cleanroom_id">
+        <?php foreach ($rooms as $room): ?>
+        <option value="<?= (int)$room['id'] ?>"><?= e($room['code']) ?> · ISO <?= (int)$room['iso_class'] ?></option>
+        <?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.col.machine') ?><select name="machine_id">
+        <option value="0">—</option>
+        <?php foreach ($machines as $machine): ?><option value="<?= (int)$machine['id'] ?>"><?= e($machine['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.col.from_product') ?><input type="text" name="from_product"></label>
+      <label><?= t('cleanroom.col.to_product') ?><input type="text" name="to_product"></label>
+      <label><?= t('cleanroom.col.performed_by') ?><input type="text" name="performed_by"></label>
+      <?php foreach (['prev_removed', 'docs_updated', 'labels_removed', 'material_cleared', 'cleaning_done'] as $check): ?>
+      <label class="check"><input type="checkbox" name="<?= e($check) ?>" value="1">
+        <?= t('cleanroom.clearance.check.' . $check) ?></label>
+      <?php endforeach; ?>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('cleanroom.cleaning.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="cleaning">
+      <label><?= t('cleanroom.col.room') ?><select name="cleanroom_id">
+        <?php foreach ($rooms as $room): ?>
+        <option value="<?= (int)$room['id'] ?>"><?= e($room['code']) ?> · ISO <?= (int)$room['iso_class'] ?></option>
+        <?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.col.method') ?><input type="text" name="method"></label>
+      <label><?= t('cleanroom.col.agent') ?><input type="text" name="agent"></label>
+      <label><?= t('cleanroom.col.performed_by') ?><input type="text" name="performed_by"></label>
+      <label><?= t('cleanroom.col.verified_by') ?><input type="text" name="verified_by"></label>
+      <label><?= t('cleanroom.col.next_due') ?><input type="date" name="next_due_date"></label>
       <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
     </form>
   </details>

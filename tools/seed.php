@@ -661,6 +661,7 @@ foreach ([
         $today->modify($due)->format('Y-m-d')]);
 }
 
+require APP_ROOT . '/src/Industry.php';
 require APP_ROOT . '/tools/migrate-industry.php';
 industry_migrate($pdo);
 

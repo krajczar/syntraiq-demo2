@@ -351,4 +351,314 @@ final class Industry
         $db->prepare('UPDATE cleanroom_entries SET exited_at = NOW() WHERE id = :id AND exited_at IS NULL')
             ->execute(['id' => $id]);
     }
+
+    // --- Autóipar: FAI, beszállítói scorecard, kompetencia, nyilatkozatok ---
+
+    /** Specifikációból névleges érték és tűrés kiolvasása (pl. "2,50 ± 0,10 mm"). */
+    public static function parseSpec(string $spec): array
+    {
+        if (preg_match('/([0-9]+(?:[.,][0-9]+)?)\s*(?:±|\+\/-)\s*([0-9]+(?:[.,][0-9]+)?)/u', $spec, $m)) {
+            $nominal = (float)str_replace(',', '.', $m[1]);
+            $tol = (float)str_replace(',', '.', $m[2]);
+            return [$nominal, $nominal - $tol, $nominal + $tol];
+        }
+        return [null, null, null];
+    }
+
+    public static function faiReports(PDO $db): array
+    {
+        return $db->query(
+            "SELECT f.*, pr.name AS product_name, pr.code AS product_code,
+                    (SELECT COUNT(*) FROM fai_items i WHERE i.fai_id = f.id) AS item_count,
+                    (SELECT COUNT(*) FROM fai_items i WHERE i.fai_id = f.id AND i.result = 'pass') AS pass_count,
+                    (SELECT COUNT(*) FROM fai_items i WHERE i.fai_id = f.id AND i.result = 'fail') AS fail_count
+             FROM fai_reports f LEFT JOIN products pr ON pr.id = f.product_id
+             ORDER BY f.id DESC"
+        )->fetchAll();
+    }
+
+    public static function faiItems(PDO $db, int $faiId): array
+    {
+        $stmt = $db->prepare('SELECT * FROM fai_items WHERE fai_id = :id ORDER BY id ASC');
+        $stmt->execute(['id' => $faiId]);
+        return $stmt->fetchAll();
+    }
+
+    /** FAI létrehozása a termék control plan jellemzőivel előtöltve. */
+    public static function createFai(PDO $db, ?int $productId, string $inspector): string
+    {
+        $code = 'FAI-' . date('Y') . '-' . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $own = !$db->inTransaction();
+        if ($own) {
+            $db->beginTransaction();
+        }
+        try {
+            $db->prepare(
+                'INSERT INTO fai_reports (code, product_id, inspector, status) VALUES (:c, :pr, :i, :s)'
+            )->execute(['c' => $code, 'pr' => $productId, 'i' => $inspector, 's' => 'draft']);
+            $faiId = (int)$db->lastInsertId();
+            $stmt = $db->prepare(
+                'SELECT * FROM control_plan_items WHERE product_id = :pr ORDER BY id ASC'
+            );
+            $stmt->execute(['pr' => $productId]);
+            $ins = $db->prepare(
+                'INSERT INTO fai_items (fai_id, control_plan_item_id, characteristic, spec, nominal, lower_limit, upper_limit, result)
+                 VALUES (:f, :cp, :ch, :sp, :n, :lo, :hi, :r)'
+            );
+            foreach ($stmt->fetchAll() as $cp) {
+                [$nominal, $lo, $hi] = self::parseSpec((string)$cp['spec']);
+                $ins->execute(['f' => $faiId, 'cp' => (int)$cp['id'],
+                               'ch' => $cp['characteristic'], 'sp' => $cp['spec'],
+                               'n' => $nominal, 'lo' => $lo, 'hi' => $hi, 'r' => 'pending']);
+            }
+            if ($own) {
+                $db->commit();
+            }
+        } catch (Throwable $e) {
+            if ($own) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+        return $code;
+    }
+
+    /** Mért érték rögzítése: eltérés és megfelelés számolva, ha van határ. */
+    public static function recordFaiMeasured(PDO $db, int $itemId, ?float $measured, string $manualResult): void
+    {
+        $stmt = $db->prepare('SELECT * FROM fai_items WHERE id = :id');
+        $stmt->execute(['id' => $itemId]);
+        $item = $stmt->fetch();
+        if (!$item) {
+            return;
+        }
+        $deviation = ($measured !== null && $item['nominal'] !== null)
+            ? $measured - (float)$item['nominal'] : null;
+        if ($measured !== null && $item['lower_limit'] !== null && $item['upper_limit'] !== null) {
+            $result = ($measured >= (float)$item['lower_limit'] && $measured <= (float)$item['upper_limit'])
+                ? 'pass' : 'fail';
+        } else {
+            $result = in_array($manualResult, ['pass', 'fail', 'na'], true) ? $manualResult : 'pending';
+        }
+        $db->prepare('UPDATE fai_items SET measured = :m, deviation = :d, result = :r WHERE id = :id')
+            ->execute(['m' => $measured, 'd' => $deviation, 'r' => $result, 'id' => $itemId]);
+    }
+
+    public static function updateFaiStatus(PDO $db, int $id, string $status): void
+    {
+        $db->prepare('UPDATE fai_reports SET status = :s WHERE id = :id')
+            ->execute(['s' => $status, 'id' => $id]);
+    }
+
+    public static function supplierInspections(PDO $db, int $limit = 20): array
+    {
+        $stmt = $db->prepare(
+            "SELECT si.*, pa.name AS partner_name, i.name AS item_name
+             FROM supplier_inspections si
+             LEFT JOIN partners pa ON pa.id = si.partner_id
+             LEFT JOIN items i ON i.id = si.item_id
+             ORDER BY si.inspected_at DESC, si.id DESC LIMIT :lim"
+        );
+        $stmt->bindValue('lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function createSupplierInspection(PDO $db, ?int $partnerId, ?int $itemId,
+        string $lotCode, int $received, int $inspected, int $defective, string $inspector): string
+    {
+        $result = $defective === 0 ? 'accepted' : ($inspected > 0 && $defective / $inspected <= 0.02
+            ? 'conditional' : 'rejected');
+        $db->prepare(
+            'INSERT INTO supplier_inspections
+                (partner_id, item_id, lot_code, received_qty, inspected_qty, defective_qty, result, inspector)
+             VALUES (:pa, :i, :l, :r, :ins, :d, :res, :by)'
+        )->execute(['pa' => $partnerId, 'i' => $itemId, 'l' => $lotCode, 'r' => $received,
+                    'ins' => $inspected, 'd' => $defective, 'res' => $result, 'by' => $inspector]);
+        return $result;
+    }
+
+    /** Beszállítói scorecard: PPM és A/B/C minősítés a bejövő ellenőrzésekből. */
+    public static function supplierScorecard(PDO $db): array
+    {
+        $rows = $db->query(
+            "SELECT pa.id, pa.code, pa.name,
+                    COUNT(si.id) AS inspections,
+                    COALESCE(SUM(si.received_qty), 0) AS received,
+                    COALESCE(SUM(si.defective_qty), 0) AS defective,
+                    COALESCE(SUM(si.result = 'rejected'), 0) AS rejected_lots
+             FROM partners pa
+             LEFT JOIN supplier_inspections si ON si.partner_id = pa.id
+             WHERE pa.type IN ('supplier', 'both') AND pa.active = 1
+             GROUP BY pa.id, pa.code, pa.name ORDER BY pa.name ASC"
+        )->fetchAll();
+        foreach ($rows as &$row) {
+            $received = (int)$row['received'];
+            $row['ppm'] = $received > 0 ? (int)round((int)$row['defective'] / $received * 1000000) : null;
+            $row['grade'] = $row['ppm'] === null ? 'none'
+                : ($row['ppm'] <= 100 ? 'A' : ($row['ppm'] <= 1000 ? 'B' : 'C'));
+        }
+        return $rows;
+    }
+
+    public static function competencies(PDO $db): array
+    {
+        return $db->query(
+            "SELECT c.*, m.name AS machine_name FROM competencies c
+             LEFT JOIN machines m ON m.id = c.machine_id
+             ORDER BY c.person ASC, c.skill ASC"
+        )->fetchAll();
+    }
+
+    public static function createCompetency(PDO $db, string $person, string $skill,
+        ?int $machineId, int $level, ?string $expires, string $trainer): void
+    {
+        $db->prepare(
+            'INSERT INTO competencies (person, skill, machine_id, level, expires_date, trainer)
+             VALUES (:p, :s, :m, :l, :e, :t)'
+        )->execute(['p' => $person, 's' => $skill, 'm' => $machineId,
+                    'l' => max(1, min(4, $level)), 'e' => $expires, 't' => $trainer]);
+    }
+
+    /** Kapuzás: önálló munkavégzés csak 3+ szinttel és érvényes képesítéssel. */
+    public static function competencyStatus(array $row): string
+    {
+        $expires = $row['expires_date'] ?? null;
+        if ($expires && $expires < date('Y-m-d')) {
+            return 'expired';
+        }
+        if ($expires && $expires <= date('Y-m-d', strtotime('+30 days'))) {
+            return 'expiring';
+        }
+        return 'valid';
+    }
+
+    public static function declarations(PDO $db): array
+    {
+        return $db->query(
+            "SELECT d.*, pa.name AS partner_name, pr.name AS product_name
+             FROM declarations d
+             LEFT JOIN partners pa ON pa.id = d.partner_id
+             LEFT JOIN products pr ON pr.id = d.product_id
+             ORDER BY d.expires_date ASC, d.id ASC"
+        )->fetchAll();
+    }
+
+    public static function createDeclaration(PDO $db, string $code, string $title, string $type,
+        ?int $partnerId, ?int $productId, ?string $issued, ?string $expires): void
+    {
+        $db->prepare(
+            'INSERT INTO declarations (code, title, type, partner_id, product_id, issued_date, expires_date)
+             VALUES (:c, :t, :ty, :pa, :pr, :i, :e)'
+        )->execute(['c' => $code, 't' => $title, 'ty' => $type, 'pa' => $partnerId,
+                    'pr' => $productId, 'i' => $issued, 'e' => $expires]);
+    }
+
+    public static function declarationStatus(array $row): string
+    {
+        $expires = $row['expires_date'] ?? null;
+        if (!$expires) {
+            return 'valid';
+        }
+        if ($expires < date('Y-m-d')) {
+            return 'expired';
+        }
+        if ($expires <= date('Y-m-d', strtotime('+60 days'))) {
+            return 'expiring';
+        }
+        return 'valid';
+    }
+
+    public static function finishedLot(PDO $db, int $id): ?array
+    {
+        $stmt = $db->prepare(
+            "SELECT fl.*, pr.name AS product_name, pr.code AS product_code,
+                    o.code AS order_code, pa.name AS partner_name, pa.code AS partner_code
+             FROM finished_lots fl
+             LEFT JOIN products pr ON pr.id = fl.product_id
+             LEFT JOIN orders o ON o.id = fl.order_id
+             LEFT JOIN partners pa ON pa.id = fl.partner_id
+             WHERE fl.id = :id"
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    // --- Tisztatér: line clearance és tisztítás-napló ---
+
+    public static function lineClearances(PDO $db, int $limit = 20): array
+    {
+        $stmt = $db->prepare(
+            "SELECT lc.*, cr.code AS room_code, m.name AS machine_name
+             FROM line_clearances lc
+             LEFT JOIN cleanrooms cr ON cr.id = lc.cleanroom_id
+             LEFT JOIN machines m ON m.id = lc.machine_id
+             ORDER BY lc.id DESC LIMIT :lim"
+        );
+        $stmt->bindValue('lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function createLineClearance(PDO $db, ?int $roomId, ?int $machineId,
+        string $fromProduct, string $toProduct, array $checks, string $performedBy): void
+    {
+        $db->prepare(
+            'INSERT INTO line_clearances
+                (cleanroom_id, machine_id, from_product, to_product, prev_removed, docs_updated,
+                 labels_removed, material_cleared, cleaning_done, performed_by, status)
+             VALUES (:r, :m, :fp, :tp, :c1, :c2, :c3, :c4, :c5, :by, :s)'
+        )->execute(['r' => $roomId, 'm' => $machineId, 'fp' => $fromProduct, 'tp' => $toProduct,
+                    'c1' => !empty($checks['prev_removed']) ? 1 : 0,
+                    'c2' => !empty($checks['docs_updated']) ? 1 : 0,
+                    'c3' => !empty($checks['labels_removed']) ? 1 : 0,
+                    'c4' => !empty($checks['material_cleared']) ? 1 : 0,
+                    'c5' => !empty($checks['cleaning_done']) ? 1 : 0,
+                    'by' => $performedBy, 's' => 'pending']);
+    }
+
+    /** Két személyes jóváhagyás: a jóváhagyó nem lehet a végrehajtó. */
+    public static function approveLineClearance(PDO $db, int $id, string $verifiedBy, bool $approve): ?string
+    {
+        $stmt = $db->prepare('SELECT * FROM line_clearances WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!$row || $row['status'] !== 'pending') {
+            return 'not_pending';
+        }
+        if (mb_strtolower(trim($verifiedBy)) === mb_strtolower(trim((string)$row['performed_by']))) {
+            return 'same_person';
+        }
+        if ($approve && !((int)$row['prev_removed'] && (int)$row['docs_updated']
+            && (int)$row['labels_removed'] && (int)$row['material_cleared'] && (int)$row['cleaning_done'])) {
+            return 'incomplete';
+        }
+        $db->prepare(
+            'UPDATE line_clearances SET status = :s, verified_by = :v, verified_at = NOW() WHERE id = :id'
+        )->execute(['s' => $approve ? 'approved' : 'rejected', 'v' => $verifiedBy, 'id' => $id]);
+        return null;
+    }
+
+    public static function cleaningLogs(PDO $db, int $limit = 20): array
+    {
+        $stmt = $db->prepare(
+            "SELECT cl.*, cr.code AS room_code FROM cleaning_logs cl
+             LEFT JOIN cleanrooms cr ON cr.id = cl.cleanroom_id
+             ORDER BY cl.cleaned_at DESC, cl.id DESC LIMIT :lim"
+        );
+        $stmt->bindValue('lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function createCleaningLog(PDO $db, ?int $roomId, string $method, string $agent,
+        string $performedBy, string $verifiedBy, ?string $nextDue): void
+    {
+        $db->prepare(
+            'INSERT INTO cleaning_logs (cleanroom_id, method, agent, performed_by, verified_by, next_due_date)
+             VALUES (:r, :m, :a, :by, :v, :n)'
+        )->execute(['r' => $roomId, 'm' => $method, 'a' => $agent,
+                    'by' => $performedBy, 'v' => $verifiedBy, 'n' => $nextDue]);
+    }
 }

@@ -163,6 +163,37 @@ final class Pdf
         return ['syntraiq-oee-report.pdf', self::render(t('pdf.oee.title'), $html)];
     }
 
+
+    /** VDA címke PDF-előnézet késztermék-sarzsból. @return array{string,string} */
+    public static function vdaLabel(PDO $db, int $lotId): array
+    {
+        global $fmt;
+        $lot = Industry::finishedLot($db, $lotId);
+        if (!$lot) {
+            return [null, null];
+        }
+        $field = fn(string $label, string $value): string =>
+            '<tr><td style="width:38%"><strong>' . $label . '</strong></td><td>' . e($value) . '</td></tr>';
+        $html = '<h1>' . t('automotive.label.title') . '</h1>'
+            . '<p class="muted">' . t('automotive.label.help') . '</p>'
+            . '<table style="border:2px solid #1d4ed8"><tbody>'
+            . $field(t('automotive.col.customer'), (string)($lot['partner_name'] ?? '—')
+                . ' (' . (string)($lot['partner_code'] ?? '') . ')')
+            . $field(t('automotive.col.product'), (string)($lot['product_name'] ?? '—')
+                . ' (' . (string)($lot['product_code'] ?? '') . ')')
+            . $field(t('automotive.col.finished_lot'), (string)$lot['code'])
+            . $field(t('automotive.col.label'), (string)$lot['label_code'])
+            . $field(t('automotive.col.order'), (string)($lot['order_code'] ?? '—'))
+            . $field(t('automotive.col.qty'), $fmt->number((int)$lot['qty']))
+            . $field(t('automotive.col.asn'), t('automotive.asn.' . $lot['asn_status']))
+            . $field(t('automotive.col.status'), t('automotive.status.' . $lot['status']))
+            . $field(t('automotive.col.received'), $fmt->dateTime($lot['created_at']))
+            . '</tbody></table>'
+            . '<p style="font-size:22pt;letter-spacing:4px;text-align:center;border:1px dashed #64748b;padding:10px;">'
+            . e($lot['label_code']) . '</p>';
+        return ['vda-label-' . $lot['code'] . '.pdf', self::render(t('automotive.label.title'), $html)];
+    }
+
     private static function render(string $title, string $bodyHtml): string
     {
         global $fmt, $lang;

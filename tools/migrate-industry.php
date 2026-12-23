@@ -318,10 +318,220 @@ function industry_migrate(PDO $pdo): void
                                $exited ? (new DateTimeImmutable())->modify($exited)->format('Y-m-d H:i:s') : null]);
         }
     }
+
+    // --- Második kör (2026-12-23): FAI, scorecard, kompetencia,
+    //     nyilatkozatok, line clearance, tisztítás-napló ---
+    $schema2 = [
+        "CREATE TABLE IF NOT EXISTS fai_reports (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            product_id INT NULL,
+            inspector VARCHAR(100) NOT NULL DEFAULT '',
+            status VARCHAR(30) NOT NULL DEFAULT 'draft',
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS fai_items (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            fai_id INT NOT NULL,
+            control_plan_item_id INT NULL,
+            characteristic VARCHAR(120) NOT NULL,
+            spec VARCHAR(120) NOT NULL DEFAULT '',
+            nominal DECIMAL(12,4) NULL,
+            lower_limit DECIMAL(12,4) NULL,
+            upper_limit DECIMAL(12,4) NULL,
+            measured DECIMAL(12,4) NULL,
+            deviation DECIMAL(12,4) NULL,
+            result VARCHAR(20) NOT NULL DEFAULT 'pending',
+            FOREIGN KEY (fai_id) REFERENCES fai_reports(id),
+            FOREIGN KEY (control_plan_item_id) REFERENCES control_plan_items(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS supplier_inspections (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            partner_id INT NULL,
+            item_id INT NULL,
+            lot_code VARCHAR(60) NOT NULL DEFAULT '',
+            received_qty INT NOT NULL DEFAULT 0,
+            inspected_qty INT NOT NULL DEFAULT 0,
+            defective_qty INT NOT NULL DEFAULT 0,
+            result VARCHAR(30) NOT NULL DEFAULT 'accepted',
+            inspector VARCHAR(100) NOT NULL DEFAULT '',
+            inspected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (partner_id) REFERENCES partners(id),
+            FOREIGN KEY (item_id) REFERENCES items(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS competencies (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            person VARCHAR(100) NOT NULL,
+            skill VARCHAR(150) NOT NULL,
+            machine_id INT NULL,
+            level INT NOT NULL DEFAULT 1,
+            expires_date DATE NULL,
+            trainer VARCHAR(100) NOT NULL DEFAULT '',
+            FOREIGN KEY (machine_id) REFERENCES machines(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS declarations (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(40) NOT NULL UNIQUE,
+            title VARCHAR(200) NOT NULL,
+            type VARCHAR(40) NOT NULL DEFAULT 'material',
+            partner_id INT NULL,
+            product_id INT NULL,
+            issued_date DATE NULL,
+            expires_date DATE NULL,
+            FOREIGN KEY (partner_id) REFERENCES partners(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS line_clearances (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            cleanroom_id INT NULL,
+            machine_id INT NULL,
+            from_product VARCHAR(120) NOT NULL DEFAULT '',
+            to_product VARCHAR(120) NOT NULL DEFAULT '',
+            prev_removed TINYINT(1) NOT NULL DEFAULT 0,
+            docs_updated TINYINT(1) NOT NULL DEFAULT 0,
+            labels_removed TINYINT(1) NOT NULL DEFAULT 0,
+            material_cleared TINYINT(1) NOT NULL DEFAULT 0,
+            cleaning_done TINYINT(1) NOT NULL DEFAULT 0,
+            performed_by VARCHAR(100) NOT NULL DEFAULT '',
+            verified_by VARCHAR(100) NOT NULL DEFAULT '',
+            verified_at DATETIME NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'pending',
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (cleanroom_id) REFERENCES cleanrooms(id),
+            FOREIGN KEY (machine_id) REFERENCES machines(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS cleaning_logs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            cleanroom_id INT NULL,
+            method VARCHAR(150) NOT NULL DEFAULT '',
+            agent VARCHAR(120) NOT NULL DEFAULT '',
+            performed_by VARCHAR(100) NOT NULL DEFAULT '',
+            verified_by VARCHAR(100) NOT NULL DEFAULT '',
+            cleaned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            next_due_date DATE NULL,
+            FOREIGN KEY (cleanroom_id) REFERENCES cleanrooms(id)
+        ) ENGINE=InnoDB",
+    ];
+    foreach ($schema2 as $sql) {
+        $pdo->exec($sql);
+    }
+
+    if ($count('fai_reports') === 0 && $count('control_plan_items') > 0) {
+        $fai = $pdo->prepare(
+            'INSERT INTO fai_reports (code, product_id, inspector, status, created_at) VALUES (?, ?, ?, ?, ?)'
+        );
+        $fai->execute(['FAI-2026-0001', $idBy('products', 'P-1001'), 'Minőség Mária', 'approved',
+                       (new DateTimeImmutable())->modify('-9 days')->format('Y-m-d H:i:s')]);
+        $faiId = (int)$pdo->lastInsertId();
+        $cpStmt = $pdo->prepare('SELECT * FROM control_plan_items WHERE product_id = ? ORDER BY id');
+        $cpStmt->execute([$idBy('products', 'P-1001')]);
+        $itemStmt = $pdo->prepare(
+            'INSERT INTO fai_items (fai_id, control_plan_item_id, characteristic, spec, nominal, lower_limit, upper_limit, measured, deviation, result)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $measuredDemo = [2.53, null];
+        foreach ($cpStmt->fetchAll() as $i => $cp) {
+            [$nominal, $lo, $hi] = Industry::parseSpec((string)$cp['spec']);
+            $measured = $measuredDemo[$i] ?? null;
+            $result = $measured !== null && $lo !== null
+                ? ($measured >= $lo && $measured <= $hi ? 'pass' : 'fail') : 'pass';
+            $itemStmt->execute([$faiId, (int)$cp['id'], $cp['characteristic'], $cp['spec'],
+                                $nominal, $lo, $hi, $measured,
+                                $measured !== null && $nominal !== null ? $measured - $nominal : null,
+                                $result]);
+        }
+    }
+    if ($count('supplier_inspections') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO supplier_inspections
+                (partner_id, item_id, lot_code, received_qty, inspected_qty, defective_qty, result, inspector, inspected_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['B-001', 'A-1001', 'PP-2026-114', 3200, 320, 0, 'accepted', '-21 days'],
+            ['B-001', 'A-1001', 'PP-2026-121', 5000, 500, 1, 'conditional', '-6 days'],
+            ['B-001', 'A-1004', 'ABS-2026-063', 1200, 200, 0, 'accepted', '-30 days'],
+            ['B-002', 'A-1002', 'PA6-2026-087', 1000, 200, 0, 'accepted', '-4 days'],
+            ['B-002', 'A-1003', 'POM-2026-052', 800, 200, 9, 'rejected', '-12 days'],
+        ] as [$partner, $item, $lot, $received, $inspected, $defective, $result, $when]) {
+            $stmt->execute([$idBy('partners', $partner), $idBy('items', $item), $lot,
+                            $received, $inspected, $defective, $result, 'Minőség Mária',
+                            (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
+        }
+    }
+    if ($count('competencies') === 0) {
+        $machineId = function (string $name) use ($pdo): ?int {
+            $stmt = $pdo->prepare('SELECT id FROM machines WHERE name = ?');
+            $stmt->execute([$name]);
+            $id = $stmt->fetchColumn();
+            return $id === false ? null : (int)$id;
+        };
+        $stmt = $pdo->prepare(
+            'INSERT INTO competencies (person, skill, machine_id, level, expires_date, trainer)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['Operátor Ottó', 'Fröccsöntés, beállítás', 'ENGEL 120/1', 4, '+300 days', 'Minőség Mária'],
+            ['Operátor Ottó', 'Tisztateres öltözködés', null, 3, '+20 days', 'Minőség Mária'],
+            ['Karbantartó Károly', 'Szerszámcsere', 'ENGEL 220/1', 3, '+180 days', 'Minőség Mária'],
+            ['Új Kolléga', 'Fröccsöntés, felügyelettel', 'ENGEL 120/1', 2, '+90 days', 'Operátor Ottó'],
+            ['Régi Kolléga', 'Csomagolás, címkézés', null, 3, '-15 days', 'Minőség Mária'],
+        ] as [$person, $skill, $machine, $level, $expires, $trainer]) {
+            $stmt->execute([$person, $skill, $machine ? $machineId($machine) : null,
+                            $level, $day($expires), $trainer]);
+        }
+    }
+    if ($count('declarations') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO declarations (code, title, type, partner_id, product_id, issued_date, expires_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['DECL-2026-01', 'REACH SVHC nyilatkozat – PP alapanyag', 'reach', 'B-001', null, '-200 days', '+165 days'],
+            ['DECL-2026-02', 'RoHS megfelelőségi nyilatkozat – burkolat A', 'rohs', null, 'P-1001', '-300 days', '+40 days'],
+            ['DECL-2026-03', 'IMDS anyagadatlap – csatlakozóház B', 'imds', null, 'P-1002', '-120 days', '+245 days'],
+            ['DECL-2025-09', 'Konfliktusásvány nyilatkozat', 'conflict', 'B-002', null, '-400 days', '-35 days'],
+        ] as [$code, $title, $type, $partner, $product, $issued, $expires]) {
+            $stmt->execute([$code, $title, $type,
+                            $partner ? $idBy('partners', $partner) : null,
+                            $product ? $idBy('products', $product) : null,
+                            $day($issued), $day($expires)]);
+        }
+    }
+    if ($count('line_clearances') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO line_clearances
+                (cleanroom_id, from_product, to_product, prev_removed, docs_updated, labels_removed,
+                 material_cleared, cleaning_done, performed_by, verified_by, verified_at, status, created_at)
+             VALUES (?, ?, ?, 1, 1, 1, 1, 1, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([$idBy('cleanrooms', 'CR-01'), 'Burkolat A', 'Csatlakozóház B',
+                        'Operátor Ottó', 'Minőség Mária',
+                        (new DateTimeImmutable())->modify('-3 hours')->format('Y-m-d H:i:s'),
+                        'approved',
+                        (new DateTimeImmutable())->modify('-4 hours')->format('Y-m-d H:i:s')]);
+    }
+    if ($count('cleaning_logs') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO cleaning_logs (cleanroom_id, method, agent, performed_by, verified_by, cleaned_at, next_due_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['CR-01', 'Fertőtlenítő felmosás + felülettörlés', '70% IPA', 'Operátor Ottó', 'Minőség Mária', '-1 days', '+6 days'],
+            ['CR-02', 'Fertőtlenítő felmosás', 'Kvaterner ammónium', 'Operátor Ottó', 'Minőség Mária', '-2 days', '+5 days'],
+            ['CR-03', 'Porszívózás HEPA szűrővel + felmosás', '70% IPA', 'Karbantartó Károly', '', '-3 days', '+4 days'],
+        ] as [$room, $method, $agent, $by, $verified, $when, $next]) {
+            $stmt->execute([$idBy('cleanrooms', $room), $method, $agent, $by, $verified,
+                            (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s'),
+                            $day($next)]);
+        }
+    }
 }
 
 if (PHP_SAPI === 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
     define('APP_ROOT', dirname(__DIR__));
+    require APP_ROOT . '/src/Industry.php';
     $config = require APP_ROOT . '/config.php';
     $db = $config['db'];
     $pdo = new PDO(

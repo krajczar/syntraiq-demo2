@@ -71,6 +71,7 @@ final class Auth
         'shift'       => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'oee'         => ['admin', 'quality', 'maintenance', 'manager', 'viewer'],
         'certificate' => ['admin', 'quality', 'manager', 'viewer'],
+        'vda'         => ['admin', 'operator', 'quality', 'manager', 'viewer'],
     ];
 
     public static function role(): string

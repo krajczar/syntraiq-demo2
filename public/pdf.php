@@ -10,6 +10,7 @@ $doc = $_GET['doc'] ?? '';
     'shift' => Pdf::shiftReport($db),
     'certificate' => Pdf::qualityCertificate($db),
     'oee' => Pdf::oeeReport($db),
+    'vda' => Pdf::vdaLabel($db, (int)($_GET['id'] ?? 0)),
     default => [null, null],
 };
 if ($filename === null) {
