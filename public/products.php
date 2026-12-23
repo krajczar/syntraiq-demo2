@@ -10,6 +10,13 @@ $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'products', 'products');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('products');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -38,12 +45,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $notice = t('products.created', ['code' => $code]);
         }
     }
+    }
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
-$products = Data::productsDetailed($db);
+$showInactive = !empty($_GET['show_inactive']);
+$products = Data::productsDetailed($db, true);
 $filtered = array_values(array_filter($products, fn($p) =>
-    $q === '' || stripos($p['code'] . ' ' . $p['name'] . ' ' . $p['material'], $q) !== false));
+    ($showInactive || (int)$p['active'])
+    && ($q === '' || stripos($p['code'] . ' ' . $p['name'] . ' ' . $p['material'], $q) !== false)));
+$refs = Auth::role() === 'admin' ? Data::referenceCounts($db, 'products', array_column($filtered, 'id')) : [];
 $edit = null;
 foreach ($products as $p) {
     if ((int)$p['id'] === $editId) {
@@ -94,6 +105,7 @@ View::header('products.title', 'products');
 
 <form class="toolbar" method="get" role="search">
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="<?= t('products.search.placeholder') ?>" aria-label="<?= t('common.action.search') ?>">
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
   <span class="muted"><?= t('products.count', ['count' => count($filtered)]) ?></span>
 </form>
@@ -123,15 +135,18 @@ View::header('products.title', 'products');
       <?php foreach ($filtered as $p):
         $perHour = (float)$p['cycle_time'] > 0 ? (int)round(3600 / (float)$p['cycle_time'] * (int)$p['cavities']) : 0;
       ?>
-      <tr>
+      <tr<?= (int)$p['active'] ? '' : ' class="inactive"' ?>>
         <td><strong><?= e($p['code']) ?></strong></td>
-        <td><?= e($p['name']) ?><br><small class="muted"><?= t('products.output', ['count' => $fmt->number($perHour)]) ?></small></td>
+        <td><?= e($p['name']) ?><?= (int)$p['active'] ? '' : View::inactiveBadge() ?><br><small class="muted"><?= t('products.output', ['count' => $fmt->number($perHour)]) ?></small></td>
         <td><?= e($p['material'] ?: '—') ?></td>
         <td class="num"><?= $fmt->number((float)$p['cycle_time'], 1) ?> <?= t('products.unit.seconds') ?></td>
         <td class="num"><?= $fmt->number((int)$p['cavities']) ?></td>
         <td class="num"><?= $fmt->number((float)$p['weight_g'], 1) ?> <?= t('products.unit.grams') ?></td>
         <td><?= e($p['tool_code'] ?? '—') ?></td>
-        <?php if (Auth::canWrite('products')): ?><td><a class="btn ghost" href="/products.php?id=<?= (int)$p['id'] ?>"><?= t('products.action.edit') ?></a></td><?php endif; ?>
+        <td>
+          <?php if (Auth::canWrite('products') && (int)$p['active']): ?><a class="btn ghost" href="/products.php?id=<?= (int)$p['id'] ?>"><?= t('products.action.edit') ?></a><?php endif; ?>
+          <?php if (Auth::role() === 'admin'): ?><?= View::lifecycleForm('/products.php', (int)$p['id'], (bool)(int)$p['active'], $refs[(int)$p['id']] ?? 0, $p['code']) ?><?php endif; ?>
+        </td>
       </tr>
       <?php endforeach; ?>
     </tbody>

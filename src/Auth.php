@@ -104,6 +104,14 @@ final class Auth
         }
     }
 
+    /** Törlés/inaktiválás minden oldalon csak adminnak (2026-12-23). */
+    public static function requireAdmin(string $page): void
+    {
+        if (self::role() !== 'admin') {
+            self::forbidden($page);
+        }
+    }
+
     public static function requirePdf(string $doc): void
     {
         if (!self::canPdf($doc)) {

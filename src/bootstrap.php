@@ -104,5 +104,52 @@ function requireLogin(): array
         header('Location: /login.php');
         exit;
     }
+    // Közben inaktivált felhasználó munkamenete is érvényét veszti.
+    global $db;
+    $stmt = $db->prepare('SELECT active FROM users WHERE username = :u');
+    $stmt->execute(['u' => $_SESSION['user']['username'] ?? '']);
+    if (!(int)$stmt->fetchColumn()) {
+        $_SESSION = [];
+        session_destroy();
+        header('Location: /login.php');
+        exit;
+    }
     return $_SESSION['user'];
+}
+
+/**
+ * Törlés/inaktiválás/visszaaktiválás POST kezelése a kezelő oldalakon.
+ * Csak admin, CSRF-ellenőrzés után hívandó. Null, ha nem ilyen művelet.
+ * @return array{notice:?string, error:?string}|null
+ */
+function lifecycle_action(PDO $db, string $entity, string $page): ?array
+{
+    $action = (string)($_POST['action'] ?? '');
+    if ($action !== 'delete' && $action !== 'reactivate') {
+        return null;
+    }
+    Auth::requireAdmin($page);
+    $id = (int)($_POST['id'] ?? 0);
+    if ($action === 'reactivate') {
+        $label = Data::reactivate($db, $entity, $id);
+        return $label === null
+            ? ['notice' => null, 'error' => t('common.lifecycle.not_found')]
+            : ['notice' => t('common.lifecycle.reactivated', ['name' => $label]), 'error' => null];
+    }
+    if ($entity === 'users') {
+        $stmt = $db->prepare('SELECT username FROM users WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        if ($stmt->fetchColumn() === ($_SESSION['user']['username'] ?? '')) {
+            return ['notice' => null, 'error' => t('common.lifecycle.protected_self')];
+        }
+    }
+    $result = Data::deleteOrDeactivate($db, $entity, $id);
+    return match ($result['result']) {
+        'deleted' => ['notice' => t('common.lifecycle.deleted', ['name' => $result['label']]), 'error' => null],
+        'deactivated' => ['notice' => t('common.lifecycle.deactivated', ['name' => $result['label']]), 'error' => null],
+        'already_inactive' => ['notice' => null, 'error' => t('common.lifecycle.already_inactive', ['name' => $result['label']])],
+        'protected_demo' => ['notice' => null, 'error' => t('common.lifecycle.protected_demo')],
+        'protected_last_admin' => ['notice' => null, 'error' => t('common.lifecycle.protected_last_admin')],
+        default => ['notice' => null, 'error' => t('common.lifecycle.not_found')],
+    };
 }

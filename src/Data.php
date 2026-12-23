@@ -18,14 +18,17 @@ final class Data
         ]);
     }
 
-    public static function machines(PDO $db): array
+    /** Alapból csak aktív elemek; a kezelő oldalak kérhetik az inaktívakat is. */
+    public static function machines(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE m.active = 1';
         return $db->query(
-            'SELECT m.*, p.name AS product_name, p.cycle_time AS nominal_cycle_time, o.code AS order_code
+            "SELECT m.*, p.name AS product_name, p.cycle_time AS nominal_cycle_time, o.code AS order_code
              FROM machines m
              LEFT JOIN orders o ON o.id = m.current_order_id
              LEFT JOIN products p ON p.id = o.product_id
-             ORDER BY m.name'
+             $where
+             ORDER BY m.active DESC, m.name"
         )->fetchAll();
     }
 
@@ -38,12 +41,13 @@ final class Data
      */
     public static function rotateMachineToken(PDO $db, int $machineId): ?array
     {
-        $stmt = $db->prepare('SELECT name FROM machines WHERE id = :id');
+        $stmt = $db->prepare('SELECT name, active FROM machines WHERE id = :id');
         $stmt->execute(['id' => $machineId]);
-        $name = $stmt->fetchColumn();
-        if ($name === false) {
-            return null;
+        $row = $stmt->fetch();
+        if (!$row || !(int)$row['active']) {
+            return null; // inaktív géphez nem adunk tokent
         }
+        $name = $row['name'];
         $token = bin2hex(random_bytes(32));
         $db->prepare('UPDATE machines SET api_token_hash = :h WHERE id = :id')
             ->execute(['h' => hash('sha256', $token), 'id' => $machineId]);
@@ -76,9 +80,10 @@ final class Data
         return $found === false ? null : (string)$found;
     }
 
-    public static function products(PDO $db): array
+    public static function products(PDO $db, bool $includeInactive = false): array
     {
-        return $db->query('SELECT * FROM products ORDER BY name')->fetchAll();
+        $where = $includeInactive ? '' : 'WHERE active = 1';
+        return $db->query("SELECT * FROM products $where ORDER BY active DESC, name")->fetchAll();
     }
 
     public static function orders(PDO $db): array
@@ -99,6 +104,7 @@ final class Data
         return $db->query(
             'SELECT a.*, m.name AS machine_name
              FROM alerts a LEFT JOIN machines m ON m.id = a.machine_id
+             WHERE a.machine_id IS NULL OR m.active = 1
              ORDER BY a.created_at DESC LIMIT 5'
         )->fetchAll();
     }
@@ -154,6 +160,13 @@ final class Data
         if (!$order) {
             return null;
         }
+        if ($machineId !== null) {
+            $stmt = $db->prepare('SELECT active FROM machines WHERE id = :id');
+            $stmt->execute(['id' => $machineId]);
+            if (!(int)$stmt->fetchColumn()) {
+                return null; // inaktív géphez nem rendelünk rendelést
+            }
+        }
         $db->beginTransaction();
         try {
             $db->prepare('UPDATE orders SET machine_id = :machine, status = :status WHERE id = :id')
@@ -173,14 +186,16 @@ final class Data
         return (string)$order['code'];
     }
 
-    public static function tools(PDO $db): array
+    public static function tools(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE t.active = 1';
         return $db->query(
-            'SELECT t.*, p.name AS product_name, m.name AS machine_name, m.shots_today AS machine_shots_today
+            "SELECT t.*, p.name AS product_name, m.name AS machine_name, m.shots_today AS machine_shots_today
              FROM tools t
              LEFT JOIN products p ON p.id = t.product_id
              LEFT JOIN machines m ON m.id = t.machine_id
-             ORDER BY t.code'
+             $where
+             ORDER BY t.active DESC, t.code"
         )->fetchAll();
     }
 
@@ -208,12 +223,14 @@ final class Data
         return $code === false ? null : (string)$code;
     }
 
-    public static function productsDetailed(PDO $db): array
+    public static function productsDetailed(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE p.active = 1';
         return $db->query(
             "SELECT p.*, GROUP_CONCAT(t.code ORDER BY t.code SEPARATOR ', ') AS tool_code
-             FROM products p LEFT JOIN tools t ON t.product_id = p.id AND t.status != 'retired'
-             GROUP BY p.id ORDER BY p.code"
+             FROM products p LEFT JOIN tools t ON t.product_id = p.id AND t.status != 'retired' AND t.active = 1
+             $where
+             GROUP BY p.id ORDER BY p.active DESC, p.code"
         )->fetchAll();
     }
 
@@ -245,7 +262,8 @@ final class Data
              FROM machines m
              LEFT JOIN orders o ON o.id = m.current_order_id
              LEFT JOIN products p ON p.id = o.product_id
-             LEFT JOIN tools t ON t.machine_id = m.id AND t.status = \'in_machine\'
+             LEFT JOIN tools t ON t.machine_id = m.id AND t.status = \'in_machine\' AND t.active = 1
+             WHERE m.active = 1
              ORDER BY m.name'
         )->fetchAll();
     }
@@ -376,6 +394,7 @@ final class Data
                     AVG(h.quality) AS quality,
                     AVG(h.oee) AS oee
              FROM machines m JOIN machine_oee_history h ON h.machine_id = m.id
+             WHERE m.active = 1
              GROUP BY m.id ORDER BY oee DESC'
         )->fetchAll();
     }
@@ -387,10 +406,12 @@ final class Data
         )->fetchAll();
     }
 
-    public static function users(PDO $db): array
+    public static function users(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE active = 1';
         return $db->query(
-            'SELECT id, username, display_name, role, language FROM users ORDER BY username'
+            "SELECT id, username, display_name, role, language, active FROM users $where
+             ORDER BY active DESC, username"
         )->fetchAll();
     }
 
@@ -440,9 +461,10 @@ final class Data
 
     // --- ERP ---
 
-    public static function partners(PDO $db): array
+    public static function partners(PDO $db, bool $includeInactive = false): array
     {
-        return $db->query('SELECT * FROM partners ORDER BY type, name')->fetchAll();
+        $where = $includeInactive ? '' : 'WHERE active = 1';
+        return $db->query("SELECT * FROM partners $where ORDER BY active DESC, type, name")->fetchAll();
     }
 
     public static function createPartner(PDO $db, string $code, string $name, string $type, string $contact, string $email, string $phone, string $city, int $terms): void
@@ -465,16 +487,18 @@ final class Data
                         'email' => $email, 'phone' => $phone, 'city' => $city, 'terms' => $terms, 'id' => $id]);
     }
 
-    public static function warehouses(PDO $db): array
+    public static function warehouses(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE w.active = 1';
         return $db->query(
-            'SELECT w.*,
+            "SELECT w.*,
                     COUNT(DISTINCT s.item_id) AS item_count,
                     COALESCE(SUM(s.qty * i.unit_price), 0) AS stock_value
              FROM warehouses w
              LEFT JOIN stock s ON s.warehouse_id = w.id
-             LEFT JOIN items i ON i.id = s.item_id
-             GROUP BY w.id ORDER BY w.code'
+             LEFT JOIN items i ON i.id = s.item_id AND i.active = 1
+             $where
+             GROUP BY w.id ORDER BY w.active DESC, w.code"
         )->fetchAll();
     }
 
@@ -538,8 +562,9 @@ final class Data
         }
     }
 
-    public static function itemsWithStock(PDO $db): array
+    public static function itemsWithStock(PDO $db, bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE i.active = 1';
         return $db->query(
             "SELECT i.*, p.name AS product_name,
                     COALESCE(SUM(s.qty), 0) AS total_qty,
@@ -549,7 +574,8 @@ final class Data
              LEFT JOIN products p ON p.id = i.product_id
              LEFT JOIN stock s ON s.item_id = i.id
              LEFT JOIN warehouses w ON w.id = s.warehouse_id
-             GROUP BY i.id ORDER BY i.category, i.code"
+             $where
+             GROUP BY i.id ORDER BY i.active DESC, i.category, i.code"
         )->fetchAll();
     }
 
@@ -680,7 +706,9 @@ final class Data
     public static function erpKpis(PDO $db): array
     {
         $stockValue = (float)$db->query(
-            'SELECT COALESCE(SUM(s.qty * i.unit_price), 0) FROM stock s JOIN items i ON i.id = s.item_id'
+            'SELECT COALESCE(SUM(s.qty * i.unit_price), 0) FROM stock s
+             JOIN items i ON i.id = s.item_id AND i.active = 1
+             JOIN warehouses w ON w.id = s.warehouse_id AND w.active = 1'
         )->fetchColumn();
         $openPurchase = $db->query(
             "SELECT COUNT(*) AS cnt, COALESCE(SUM((qty - received) * unit_price), 0) AS value
@@ -693,11 +721,13 @@ final class Data
         $belowMin = $db->query(
             'SELECT i.code, i.name, i.unit, i.min_stock, COALESCE(SUM(s.qty), 0) AS total_qty
              FROM items i LEFT JOIN stock s ON s.item_id = i.id
+             WHERE i.active = 1
              GROUP BY i.id HAVING total_qty < i.min_stock ORDER BY (i.min_stock - COALESCE(SUM(s.qty), 0)) DESC'
         )->fetchAll();
         $byCategory = $db->query(
             'SELECT i.category, COALESCE(SUM(s.qty * i.unit_price), 0) AS value
              FROM items i LEFT JOIN stock s ON s.item_id = i.id
+             WHERE i.active = 1
              GROUP BY i.category ORDER BY value DESC'
         )->fetchAll();
         return [
@@ -720,7 +750,7 @@ final class Data
         return $db->query(
             "SELECT a.*, m.name AS machine_name
              FROM andon_calls a JOIN machines m ON m.id = a.machine_id
-             WHERE a.status IN ('open', 'acknowledged')
+             WHERE a.status IN ('open', 'acknowledged') AND m.active = 1
              ORDER BY FIELD(a.status, 'open', 'acknowledged'), a.created_at, a.id"
         )->fetchAll();
     }
@@ -752,6 +782,177 @@ final class Data
         }
         $stmt->execute(['id' => $id]);
         return $stmt->rowCount() > 0;
+    }
+
+    // --- Törlés / inaktiválás (Jenő kérése, 2026-12-23) ---
+    //
+    // Elv: fizikai törlés csak akkor, ha nincs hivatkozó történeti adat.
+    // Ha van hivatkozás (rendelés, telemetria, készletmozgás, mérés stb.),
+    // az elem inaktív lesz (active = 0): a történet megmarad, az elem
+    // eltűnik a választókból és az összesítőkből, de visszaaktiválható.
+    // Felhasználó sosem törlődik, csak inaktiválódik (belépés tiltva).
+
+    /** Entitásonként a hivatkozó történeti sorokat számoló lekérdezések. */
+    private const LIFECYCLE_REFS = [
+        'machines' => [
+            'SELECT COUNT(*) FROM telemetry WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM orders WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM tools WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM maintenance_tasks WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM machine_oee_history WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM alerts WHERE machine_id = :id',
+            'SELECT COUNT(*) FROM andon_calls WHERE machine_id = :id',
+        ],
+        'tools' => [
+            'SELECT COUNT(*) FROM maintenance_tasks WHERE tool_id = :id',
+            // Használt szerszám (van löketszám-története) sem törölhető.
+            'SELECT IF(shots_total > 0, 1, 0) FROM tools WHERE id = :id',
+        ],
+        'products' => [
+            'SELECT COUNT(*) FROM orders WHERE product_id = :id',
+            'SELECT COUNT(*) FROM tools WHERE product_id = :id',
+            'SELECT COUNT(*) FROM measurements WHERE product_id = :id',
+            'SELECT COUNT(*) FROM capa_tickets WHERE product_id = :id',
+            'SELECT COUNT(*) FROM items WHERE product_id = :id',
+            'SELECT COUNT(*) FROM sales_orders WHERE product_id = :id',
+        ],
+        'partners' => [
+            'SELECT COUNT(*) FROM purchase_orders WHERE partner_id = :id',
+            'SELECT COUNT(*) FROM sales_orders WHERE partner_id = :id',
+        ],
+        'items' => [
+            'SELECT COUNT(*) FROM stock WHERE item_id = :id',
+            'SELECT COUNT(*) FROM stock_movements WHERE item_id = :id',
+            'SELECT COUNT(*) FROM purchase_orders WHERE item_id = :id',
+        ],
+        'warehouses' => [
+            'SELECT COUNT(*) FROM stock WHERE warehouse_id = :id',
+            'SELECT COUNT(*) FROM stock_movements WHERE warehouse_id = :id',
+        ],
+        'users' => [],
+    ];
+
+    /** Hivatkozó történeti sorok száma; 0 esetén fizikailag törölhető. */
+    public static function referenceCount(PDO $db, string $entity, int $id): int
+    {
+        $total = 0;
+        foreach (self::LIFECYCLE_REFS[$entity] ?? [] as $sql) {
+            $stmt = $db->prepare($sql);
+            $stmt->execute(['id' => $id]);
+            $total += (int)$stmt->fetchColumn();
+        }
+        return $total;
+    }
+
+    /** @param int[] $ids @return array<int,int> id => hivatkozások száma */
+    public static function referenceCounts(PDO $db, string $entity, array $ids): array
+    {
+        $counts = [];
+        foreach ($ids as $id) {
+            $counts[(int)$id] = self::referenceCount($db, $entity, (int)$id);
+        }
+        return $counts;
+    }
+
+    /**
+     * Törlés vagy inaktiválás a hivatkozások alapján.
+     * @return array{result:string, label:string, refs:int}
+     *   result: deleted | deactivated | not_found | protected_demo |
+     *           protected_last_admin | already_inactive
+     */
+    public static function deleteOrDeactivate(PDO $db, string $entity, int $id): array
+    {
+        if (!isset(self::LIFECYCLE_REFS[$entity])) {
+            return ['result' => 'not_found', 'label' => '', 'refs' => 0];
+        }
+        $labelField = $entity === 'machines' ? 'name' : ($entity === 'users' ? 'username' : 'code');
+        $stmt = $db->prepare("SELECT $labelField AS label, active FROM $entity WHERE id = :id");
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['result' => 'not_found', 'label' => '', 'refs' => 0];
+        }
+        $label = (string)$row['label'];
+        if (!(int)$row['active']) {
+            return ['result' => 'already_inactive', 'label' => $label, 'refs' => 0];
+        }
+        if ($entity === 'users') {
+            if ($label === 'demo') {
+                return ['result' => 'protected_demo', 'label' => $label, 'refs' => 0];
+            }
+            $stmt = $db->prepare("SELECT role FROM users WHERE id = :id");
+            $stmt->execute(['id' => $id]);
+            if ($stmt->fetchColumn() === 'admin'
+                && (int)$db->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1")->fetchColumn() <= 1) {
+                return ['result' => 'protected_last_admin', 'label' => $label, 'refs' => 0];
+            }
+            $db->prepare('UPDATE users SET active = 0 WHERE id = :id')->execute(['id' => $id]);
+            return ['result' => 'deactivated', 'label' => $label, 'refs' => 0];
+        }
+        $refs = self::referenceCount($db, $entity, $id);
+        if ($refs === 0) {
+            try {
+                $db->prepare("DELETE FROM $entity WHERE id = :id")->execute(['id' => $id]);
+                return ['result' => 'deleted', 'label' => $label, 'refs' => 0];
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) !== 1451) {
+                    throw $e;
+                }
+                // Váratlan FK-hivatkozás: inaktiválásra váltunk, nem hibázunk.
+                $refs = 1;
+            }
+        }
+        $ownTransaction = !$db->inTransaction();
+        if ($ownTransaction) {
+            $db->beginTransaction();
+        }
+        try {
+            if ($entity === 'machines') {
+                // Kivonás: a token érvényét veszti, aktuális rendelés és
+                // nyitott Andon-hívás nem maradhat a gépen.
+                $db->prepare('UPDATE machines SET active = 0, api_token_hash = NULL, current_order_id = NULL WHERE id = :id')
+                    ->execute(['id' => $id]);
+                $db->prepare("UPDATE andon_calls SET status = 'resolved', resolved_at = NOW()
+                              WHERE machine_id = :id AND status IN ('open', 'acknowledged')")
+                    ->execute(['id' => $id]);
+            } elseif ($entity === 'tools') {
+                $db->prepare("UPDATE tools SET active = 0, status = 'retired', machine_id = NULL WHERE id = :id")
+                    ->execute(['id' => $id]);
+            } else {
+                $db->prepare("UPDATE $entity SET active = 0 WHERE id = :id")->execute(['id' => $id]);
+            }
+            if ($ownTransaction) {
+                $db->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownTransaction) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+        return ['result' => 'deactivated', 'label' => $label, 'refs' => $refs];
+    }
+
+    /** Visszaaktiválás; gépnél a token nem áll vissza, újat kell generálni. */
+    public static function reactivate(PDO $db, string $entity, int $id): ?string
+    {
+        if (!isset(self::LIFECYCLE_REFS[$entity])) {
+            return null;
+        }
+        $labelField = $entity === 'machines' ? 'name' : ($entity === 'users' ? 'username' : 'code');
+        $stmt = $db->prepare("SELECT $labelField AS label FROM $entity WHERE id = :id");
+        $stmt->execute(['id' => $id]);
+        $label = $stmt->fetchColumn();
+        if ($label === false) {
+            return null;
+        }
+        if ($entity === 'tools') {
+            $db->prepare("UPDATE tools SET active = 1, status = 'available' WHERE id = :id")
+                ->execute(['id' => $id]);
+        } else {
+            $db->prepare("UPDATE $entity SET active = 1 WHERE id = :id")->execute(['id' => $id]);
+        }
+        return (string)$label;
     }
 
     public static function findUser(PDO $db, string $username): ?array

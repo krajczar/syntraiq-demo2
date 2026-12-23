@@ -15,6 +15,13 @@ $form = ['name' => '', 'manufacturer' => '', 'model' => '', 'serial_number' => '
 // flash-ben egyszer jelenik meg, csak hash tárolódik.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'machines', 'machines');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    }
     Auth::requireWrite('machines');
     $action = (string)($_POST['action'] ?? '');
     if ($action === 'token') {
@@ -82,8 +89,12 @@ $canToken = Auth::canWrite('machines');
 
 $q = trim((string)($_GET['q'] ?? ''));
 $status = (string)($_GET['status'] ?? '');
-$machines = Data::machines($db);
-$filtered = array_values(array_filter($machines, function ($m) use ($q, $status) {
+$showInactive = !empty($_GET['show_inactive']);
+$machines = Data::machines($db, true);
+$filtered = array_values(array_filter($machines, function ($m) use ($q, $status, $showInactive) {
+    if (!$showInactive && !(int)$m['active']) {
+        return false;
+    }
     if ($status !== '' && $m['status'] !== $status) {
         return false;
     }
@@ -94,6 +105,7 @@ $filtered = array_values(array_filter($machines, function ($m) use ($q, $status)
     }
     return true;
 }));
+$refs = $canToken ? Data::referenceCounts($db, 'machines', array_column($filtered, 'id')) : [];
 $edit = null;
 foreach ($machines as $m) {
     if ((int)$m['id'] === $editId) {
@@ -190,6 +202,7 @@ document.getElementById('copy-token').addEventListener('click', function () {
     <option value="<?= e($s) ?>"<?= $status === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
     <?php endforeach; ?>
   </select>
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
   <span class="muted"><?= t('machines.count', ['count' => count($filtered)]) ?></span>
 </form>
@@ -218,8 +231,8 @@ document.getElementById('copy-token').addEventListener('click', function () {
     </thead>
     <tbody>
       <?php foreach ($filtered as $m): ?>
-      <tr>
-        <td><strong><?= e($m['name']) ?></strong>
+      <tr<?= (int)$m['active'] ? '' : ' class="inactive"' ?>>
+        <td><strong><?= e($m['name']) ?></strong><?= (int)$m['active'] ? '' : View::inactiveBadge() ?>
           <?php $details = array_filter([$m['manufacturer'] ?? '', $m['model'] ?? '', $m['serial_number'] ?? '']); ?>
           <?php if ($details): ?><br><small class="muted"><?= e(implode(' · ', $details)) ?></small><?php endif; ?>
         </td>
@@ -229,9 +242,10 @@ document.getElementById('copy-token').addEventListener('click', function () {
         <td class="num"><?= $fmt->percent((float)$m['oee']) ?></td>
         <td class="num"><?= $fmt->number((float)$m['cycle_time'], 1) ?> <?= t('machines.unit.seconds') ?></td>
         <td class="num"><?= $fmt->number((int)$m['shots_today']) ?></td>
-        <td><?= !empty($m['api_token_hash']) ? '✅ ' . t('machines.token.has') : '<span class="muted">' . t('machines.token.none') . '</span>' ?></td>
+        <td><?= (int)$m['active'] && !empty($m['api_token_hash']) ? '✅ ' . t('machines.token.has') : '<span class="muted">' . t('machines.token.none') . '</span>' ?></td>
         <?php if ($canToken): ?>
         <td>
+          <?php if ((int)$m['active']): ?>
           <form method="post" action="/machines.php" style="margin:0"
             <?php if (!empty($m['api_token_hash'])): ?>onsubmit="return confirm(<?= e(json_encode(t('machines.token.confirm_rotate'), JSON_UNESCAPED_UNICODE)) ?>)"<?php endif; ?>>
             <?= csrf_field() ?>
@@ -240,6 +254,9 @@ document.getElementById('copy-token').addEventListener('click', function () {
             <button class="btn" type="submit">🔑 <?= t(!empty($m['api_token_hash']) ? 'machines.token.rotate' : 'machines.token.generate') ?></button>
           </form>
           <a class="btn ghost" href="/machines.php?id=<?= (int)$m['id'] ?>"><?= t('machines.action.edit') ?></a>
+          <?php endif; ?>
+          <?= View::lifecycleForm('/machines.php', (int)$m['id'], (bool)(int)$m['active'], $refs[(int)$m['id']] ?? 0, $m['name'], false,
+              (int)$m['active'] ? 'common.lifecycle.machine_token_note' : 'common.lifecycle.machine_reactivate_note') ?>
         </td>
         <?php endif; ?>
       </tr>

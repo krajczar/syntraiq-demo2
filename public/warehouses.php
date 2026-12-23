@@ -7,10 +7,18 @@ Auth::requirePage('warehouses');
 $errors = [];
 $created = null;
 $saved = null;
+$notice = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'warehouses', 'warehouses');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('warehouses');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -40,11 +48,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+    }
 }
 
-$warehouses = Data::warehouses($db);
+$showInactive = !empty($_GET['show_inactive']);
+$allWarehouses = Data::warehouses($db, true);
+$warehouses = array_values(array_filter($allWarehouses, fn($w) => $showInactive || (int)$w['active']));
+$refs = Auth::role() === 'admin' ? Data::referenceCounts($db, 'warehouses', array_column($warehouses, 'id')) : [];
 $edit = null;
-foreach ($warehouses as $w) {
+foreach ($allWarehouses as $w) {
     if ((int)$w['id'] === $editId) {
         $edit = $w;
     }
@@ -59,9 +71,17 @@ View::header('warehouses.title', 'warehouses');
 <?php if ($saved): ?>
 <p class="notice success" data-toast="<?= t('warehouses.saved', ['code' => $saved]) ?>"><?= t('warehouses.saved', ['code' => $saved]) ?></p>
 <?php endif; ?>
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
+<?php endif; ?>
 <?php foreach ($errors as $error): ?>
 <p class="notice error"><?= $error ?></p>
 <?php endforeach; ?>
+
+<form class="toolbar" method="get">
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
+  <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
+</form>
 
 <section class="kpi-grid">
   <?php foreach ($warehouses as $w): ?>
@@ -123,14 +143,17 @@ View::header('warehouses.title', 'warehouses');
     </thead>
     <tbody>
       <?php foreach ($warehouses as $w): ?>
-      <tr>
+      <tr<?= (int)$w['active'] ? '' : ' class="inactive"' ?>>
         <td><strong><?= e($w['code']) ?></strong></td>
-        <td><?= e($w['name']) ?></td>
+        <td><?= e($w['name']) ?><?= (int)$w['active'] ? '' : View::inactiveBadge() ?></td>
         <td><?= e($w['location'] ?: '—') ?></td>
         <td class="num"><?= t('warehouses.capacity.pallets', ['count' => $fmt->number((int)$w['capacity_pallets'])]) ?></td>
         <td class="num"><?= $fmt->number((int)$w['item_count']) ?></td>
         <td class="num"><?= $fmt->money((float)$w['stock_value']) ?></td>
-        <?php if (Auth::canWrite('warehouses')): ?><td><a class="btn ghost" href="/warehouses.php?id=<?= (int)$w['id'] ?>"><?= t('warehouses.action.edit') ?></a></td><?php endif; ?>
+        <?php if (Auth::canWrite('warehouses')): ?><td>
+          <?php if ((int)$w['active']): ?><a class="btn ghost" href="/warehouses.php?id=<?= (int)$w['id'] ?>"><?= t('warehouses.action.edit') ?></a><?php endif; ?>
+          <?php if (Auth::role() === 'admin'): ?><?= View::lifecycleForm('/warehouses.php', (int)$w['id'], (bool)(int)$w['active'], $refs[(int)$w['id']] ?? 0, $w['code']) ?><?php endif; ?>
+        </td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

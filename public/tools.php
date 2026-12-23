@@ -6,10 +6,18 @@ Auth::requirePage('tools');
 
 $errors = [];
 $saved = null;
+$notice = null;
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'tools', 'tools');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('tools');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -47,14 +55,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+    }
 }
 $products = Data::products($db);
 $machineList = Data::machines($db);
 
 $q = trim((string)($_GET['q'] ?? ''));
 $statusFilter = (string)($_GET['status'] ?? '');
-$tools = Data::tools($db);
-$filtered = array_values(array_filter($tools, function ($tool) use ($q, $statusFilter) {
+$showInactive = !empty($_GET['show_inactive']);
+$tools = Data::tools($db, true);
+$filtered = array_values(array_filter($tools, function ($tool) use ($q, $statusFilter, $showInactive) {
+    if (!$showInactive && !(int)$tool['active']) {
+        return false;
+    }
     if ($statusFilter !== '' && $tool['status'] !== $statusFilter) {
         return false;
     }
@@ -70,11 +83,15 @@ foreach ($tools as $tool) {
     }
 }
 $statuses = ['available', 'in_machine', 'maintenance', 'retired'];
+$refs = Auth::role() === 'admin' ? Data::referenceCounts($db, 'tools', array_column($filtered, 'id')) : [];
 
 View::header('tools.title', 'tools');
 ?>
 <?php if ($saved): ?>
 <p class="notice success" data-toast="<?= t('tools.saved', ['code' => $saved]) ?>"><?= t('tools.saved', ['code' => $saved]) ?></p>
+<?php endif; ?>
+<?php if ($notice): ?>
+<p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p>
 <?php endif; ?>
 <?php foreach ($errors as $error): ?>
 <p class="notice error"><?= $error ?></p>
@@ -142,6 +159,7 @@ View::header('tools.title', 'tools');
     <option value="<?= e($s) ?>"<?= $statusFilter === $s ? ' selected' : '' ?>><?= t('common.status.' . $s) ?></option>
     <?php endforeach; ?>
   </select>
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
   <span class="muted"><?= t('tools.count', ['count' => count($filtered)]) ?></span>
 </form>
@@ -182,9 +200,9 @@ View::header('tools.title', 'tools');
         $forecastDate = $daysLeft !== null
             ? (new DateTimeImmutable())->modify('+' . (int)ceil($daysLeft) . ' days') : null;
       ?>
-      <tr>
+      <tr<?= (int)$tool['active'] ? '' : ' class="inactive"' ?>>
         <td><strong><?= e($tool['code']) ?></strong></td>
-        <td><?= e($tool['name']) ?></td>
+        <td><?= e($tool['name']) ?><?= (int)$tool['active'] ? '' : View::inactiveBadge() ?></td>
         <td><?= e($tool['product_name'] ?? '—') ?></td>
         <td class="num"><?= $fmt->number((int)$tool['cavities']) ?></td>
         <td><?= View::statusBadge($tool['status']) ?></td>
@@ -196,7 +214,10 @@ View::header('tools.title', 'tools');
           <span class="life-track" role="img" aria-label="<?= t('tools.life.used', ['percent' => $lifePct]) ?>"><span class="life-fill<?= $lifePct >= 100 ? ' life-over' : ($lifePct >= 85 ? ' life-warn' : '') ?>" style="width:<?= $lifePct ?>%"></span></span>
           <small class="muted"><?= t('tools.life.used', ['percent' => $lifePct]) ?><?php if ($forecastDate): ?> · <?= t('tools.life.forecast', ['days' => $fmt->number($daysLeft, 1), 'date' => $fmt->date($forecastDate->format('Y-m-d'))]) ?><?php endif; ?></small>
         </td>
-        <?php if (Auth::canWrite('tools')): ?><td><a class="btn ghost" href="/tools.php?id=<?= (int)$tool['id'] ?>"><?= t('tools.action.edit') ?></a></td><?php endif; ?>
+        <td>
+          <?php if (Auth::canWrite('tools') && (int)$tool['active']): ?><a class="btn ghost" href="/tools.php?id=<?= (int)$tool['id'] ?>"><?= t('tools.action.edit') ?></a><?php endif; ?>
+          <?php if (Auth::role() === 'admin'): ?><?= View::lifecycleForm('/tools.php', (int)$tool['id'], (bool)(int)$tool['active'], $refs[(int)$tool['id']] ?? 0, $tool['code']) ?><?php endif; ?>
+        </td>
       </tr>
       <?php endforeach; ?>
     </tbody>

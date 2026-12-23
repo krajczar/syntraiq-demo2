@@ -66,11 +66,15 @@ $config = require APP_ROOT . '/config.php';
 date_default_timezone_set($config['timezone'] ?? 'Europe/Budapest');
 $db = Data::connect($config['db']);
 
-$stmt = $db->prepare('SELECT id, name FROM machines WHERE api_token_hash = :h');
+$stmt = $db->prepare('SELECT id, name, active FROM machines WHERE api_token_hash = :h');
 $stmt->execute(['h' => hash('sha256', $token)]);
 $machine = $stmt->fetch();
 if (!$machine) {
     fail(401, 'invalid_token');
+}
+if (!(int)$machine['active']) {
+    // Kivont gép tokenje nem fogad adatot (inaktiváláskor a hash is törlődik).
+    fail(401, 'machine_inactive');
 }
 $machineId = (int)$machine['id'];
 

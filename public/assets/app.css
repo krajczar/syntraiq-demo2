@@ -242,3 +242,8 @@ html[data-theme="dark"] .badge.risk-late{background:#471b1b;color:#ffb3b3}
 .life-fill{display:block;height:100%;background:var(--blue);border-radius:99px}
 .life-fill.life-warn{background:#e0a100}
 .life-fill.life-over{background:#d64545}
+/* Törlés/inaktiválás (2026-12-23) */
+.badge.st-inactive{background:var(--surface-2);color:var(--muted);border:1px dashed var(--border)}
+tr.inactive{opacity:.55}
+.toolbar label.check{flex-direction:row;align-items:center;margin:0;font-weight:600}
+.toolbar label.check input{width:auto}

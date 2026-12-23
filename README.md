@@ -159,6 +159,22 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 A Gépek oldalon az admin írási joga a gépi API-token
 generálására/rotálására vonatkozik, a lista egyébként csak olvasható.
 
+## Törlés és inaktiválás
+
+Gép, szerszám, termék, partner, cikk, raktár és felhasználó
+kezelő oldalán admin törölhet/inaktiválhat (CSRF-védett POST,
+megerősítéssel). Fizikai törlés csak akkor történik, ha nincs
+hivatkozó történeti adat (rendelés, telemetria, készletmozgás,
+mérés stb.); hivatkozás esetén az elem inaktív lesz
+(`active = 0`, migráció: `php tools/migrate-active.php`):
+eltűnik a választókból és összesítőkből, a történet megmarad,
+és az „Inaktívak mutatása” szűrővel visszaaktiválható.
+Felhasználó sosem törlődik, csak inaktiválódik (belépés tiltva,
+élő munkamenet is érvényét veszti); a `demo` felhasználó és az
+utolsó aktív admin nem inaktiválható. Inaktivált gép API-tokenje
+érvényét veszti, telemetriát/CSV-t nem fogad; visszaaktiváláskor
+új tokent kell generálni.
+
 PDF: műszakjelentés minden szerepkörnek; OEE riport operator kivételével;
 minőségi tanúsítvány admin, quality, manager és viewer szerepkörnek.
 

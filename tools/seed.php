@@ -52,7 +52,8 @@ $schema = [
         display_name VARCHAR(100) NOT NULL,
         role VARCHAR(30) NOT NULL,
         language VARCHAR(5) NOT NULL DEFAULT 'hu',
-        password_hash VARCHAR(255) NOT NULL
+        password_hash VARCHAR(255) NOT NULL,
+        active TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB",
     "CREATE TABLE products (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -61,7 +62,8 @@ $schema = [
         material VARCHAR(80) NOT NULL DEFAULT '',
         cycle_time DECIMAL(6,1) NOT NULL DEFAULT 0,
         cavities INT NOT NULL DEFAULT 1,
-        weight_g DECIMAL(8,1) NOT NULL DEFAULT 0
+        weight_g DECIMAL(8,1) NOT NULL DEFAULT 0,
+        active TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB",
     "CREATE TABLE orders (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -88,6 +90,7 @@ $schema = [
         shots_today INT NOT NULL DEFAULT 0,
         api_token_hash CHAR(64) NULL,
         last_seen_at DATETIME NULL,
+        active TINYINT(1) NOT NULL DEFAULT 1,
         UNIQUE KEY uq_machines_token (api_token_hash),
         FOREIGN KEY (current_order_id) REFERENCES orders(id)
     ) ENGINE=InnoDB",
@@ -116,6 +119,7 @@ $schema = [
         shots_total INT NOT NULL DEFAULT 0,
         maintenance_due_shots INT NOT NULL DEFAULT 100000,
         last_maintenance DATE NULL,
+        active TINYINT(1) NOT NULL DEFAULT 1,
         FOREIGN KEY (product_id) REFERENCES products(id),
         FOREIGN KEY (machine_id) REFERENCES machines(id)
     ) ENGINE=InnoDB",
@@ -218,14 +222,16 @@ $schema = [
         email VARCHAR(120) NOT NULL DEFAULT '',
         phone VARCHAR(40) NOT NULL DEFAULT '',
         city VARCHAR(80) NOT NULL DEFAULT '',
-        payment_terms INT NOT NULL DEFAULT 30
+        payment_terms INT NOT NULL DEFAULT 30,
+        active TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB",
     "CREATE TABLE warehouses (
         id INT AUTO_INCREMENT PRIMARY KEY,
         code VARCHAR(30) NOT NULL UNIQUE,
         name VARCHAR(120) NOT NULL,
         location VARCHAR(120) NOT NULL DEFAULT '',
-        capacity_pallets INT NOT NULL DEFAULT 0
+        capacity_pallets INT NOT NULL DEFAULT 0,
+        active TINYINT(1) NOT NULL DEFAULT 1
     ) ENGINE=InnoDB",
     "CREATE TABLE items (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -236,6 +242,7 @@ $schema = [
         product_id INT NULL,
         min_stock DECIMAL(12,2) NOT NULL DEFAULT 0,
         unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+        active TINYINT(1) NOT NULL DEFAULT 1,
         FOREIGN KEY (product_id) REFERENCES products(id)
     ) ENGINE=InnoDB",
     "CREATE TABLE stock (

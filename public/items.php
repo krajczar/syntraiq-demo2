@@ -12,6 +12,13 @@ $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'items', 'items');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('items');
     $action = (string)($_POST['action'] ?? 'save');
     if ($action === 'movement') {
@@ -65,17 +72,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+    }
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
 $catFilter = in_array($_GET['category'] ?? '', $categories, true) ? $_GET['category'] : '';
-$items = Data::itemsWithStock($db);
+$showInactive = !empty($_GET['show_inactive']);
+$items = Data::itemsWithStock($db, true);
+$activeItems = array_values(array_filter($items, fn($i) => (int)$i['active']));
 $filtered = array_values(array_filter($items, fn($i) =>
-    ($catFilter === '' || $i['category'] === $catFilter)
+    ($showInactive || (int)$i['active'])
+    && ($catFilter === '' || $i['category'] === $catFilter)
     && ($q === '' || stripos($i['code'] . ' ' . $i['name'], $q) !== false)));
+$refs = Auth::role() === 'admin' ? Data::referenceCounts($db, 'items', array_column($filtered, 'id')) : [];
 $movements = Data::stockMovements($db);
-$totalValue = array_sum(array_map(fn($i) => (float)$i['total_qty'] * (float)$i['unit_price'], $items));
-$belowMin = count(array_filter($items, fn($i) => (float)$i['total_qty'] < (float)$i['min_stock']));
+$totalValue = array_sum(array_map(fn($i) => (float)$i['total_qty'] * (float)$i['unit_price'], $activeItems));
+$belowMin = count(array_filter($activeItems, fn($i) => (float)$i['total_qty'] < (float)$i['min_stock']));
 $products = Data::products($db);
 $warehouseList = Data::warehouses($db);
 $edit = null;
@@ -91,7 +103,7 @@ View::header('items.title', 'items');
 <section class="kpi-grid">
   <article class="card kpi">
     <span class="kpi-label"><?= t('items.kpi.items') ?></span>
-    <span class="kpi-value"><?= $fmt->number(count($items)) ?></span>
+    <span class="kpi-value"><?= $fmt->number(count($activeItems)) ?></span>
   </article>
   <article class="card kpi">
     <span class="kpi-label"><?= t('items.kpi.value') ?></span>
@@ -166,7 +178,7 @@ View::header('items.title', 'items');
     <input type="hidden" name="action" value="movement">
     <label><?= t('items.field.item') ?>
       <select name="item_id" required>
-        <?php foreach ($items as $i): ?>
+        <?php foreach ($activeItems as $i): ?>
         <option value="<?= (int)$i['id'] ?>"><?= e($i['code']) ?> · <?= e($i['name']) ?></option>
         <?php endforeach; ?>
       </select>
@@ -207,6 +219,7 @@ View::header('items.title', 'items');
     <option value="<?= e($cat) ?>"<?= $catFilter === $cat ? ' selected' : '' ?>><?= t('items.category.' . $cat) ?></option>
     <?php endforeach; ?>
   </select>
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
   <span class="muted"><?= t('items.count', ['count' => count($filtered)]) ?></span>
 </form>
@@ -237,9 +250,9 @@ View::header('items.title', 'items');
         $below = (float)$i['total_qty'] < (float)$i['min_stock'];
         $decimals = $i['unit'] === 'kg' ? 0 : 0;
       ?>
-      <tr<?= $below ? ' class="below-min"' : '' ?>>
+      <tr class="<?= trim(($below && (int)$i['active'] ? 'below-min ' : '') . ((int)$i['active'] ? '' : 'inactive')) ?>">
         <td><strong><?= e($i['code']) ?></strong></td>
-        <td><?= e($i['name']) ?>
+        <td><?= e($i['name']) ?><?= (int)$i['active'] ? '' : View::inactiveBadge() ?>
           <?php if ($i['product_name']): ?><br><small class="muted"><?= t('items.linked_product', ['name' => $i['product_name']]) ?></small><?php endif; ?>
           <?php if ($i['stock_detail']): ?><br><small class="muted"><?= e($i['stock_detail']) ?></small><?php endif; ?>
         </td>
@@ -248,7 +261,10 @@ View::header('items.title', 'items');
         <td class="num"><?= $fmt->number((float)$i['min_stock'], $decimals) ?> <?= t('items.unit.' . $i['unit']) ?></td>
         <td class="num"><?= $fmt->money((float)$i['total_qty'] * (float)$i['unit_price']) ?></td>
         <td><?php if ($below): ?><span class="badge st-below_min"><?= t('items.below_min') ?></span><?php else: ?><span class="badge st-received"><?= t('items.ok') ?></span><?php endif; ?></td>
-        <?php if ($canWrite): ?><td><a class="btn ghost" href="/items.php?id=<?= (int)$i['id'] ?>"><?= t('items.action.edit') ?></a></td><?php endif; ?>
+        <?php if ($canWrite): ?><td>
+          <?php if ((int)$i['active']): ?><a class="btn ghost" href="/items.php?id=<?= (int)$i['id'] ?>"><?= t('items.action.edit') ?></a><?php endif; ?>
+          <?php if (Auth::role() === 'admin'): ?><?= View::lifecycleForm('/items.php', (int)$i['id'], (bool)(int)$i['active'], $refs[(int)$i['id']] ?? 0, $i['code']) ?><?php endif; ?>
+        </td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

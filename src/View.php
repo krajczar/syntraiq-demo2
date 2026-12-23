@@ -115,4 +115,55 @@ final class View
     {
         return '<span class="badge st-' . e($status) . '">' . t('common.status.' . $status) . '</span>';
     }
+
+    /** Inaktív jelölés a listákban. */
+    public static function inactiveBadge(): string
+    {
+        return ' <span class="badge st-inactive">' . t('common.lifecycle.inactive') . '</span>';
+    }
+
+    /**
+     * Törlés/inaktiválás vagy visszaaktiválás gomb megerősítéssel.
+     * A megerősítés szövege előre megmondja, mi történik: hivatkozás
+     * nélkül végleges törlés, hivatkozással inaktiválás (visszafordítható).
+     * $alwaysDeactivate: felhasználónál mindig inaktiválás.
+     * $extraConfirmKey: entitás-specifikus kiegészítés (pl. gépi token).
+     */
+    public static function lifecycleForm(
+        string $url,
+        int $id,
+        bool $active,
+        int $refs,
+        string $name,
+        bool $alwaysDeactivate = false,
+        ?string $extraConfirmKey = null
+    ): string {
+        if (!$active) {
+            $confirm = t('common.lifecycle.confirm_reactivate', ['name' => $name]);
+            if ($extraConfirmKey !== null) {
+                $confirm .= ' ' . t($extraConfirmKey);
+            }
+            $action = 'reactivate';
+            $label = t('common.action.reactivate');
+        } elseif ($alwaysDeactivate || $refs > 0) {
+            $confirm = $alwaysDeactivate
+                ? t('common.lifecycle.confirm_deactivate_user', ['name' => $name])
+                : t('common.lifecycle.confirm_deactivate', ['name' => $name, 'count' => $refs]);
+            if ($extraConfirmKey !== null) {
+                $confirm .= ' ' . t($extraConfirmKey);
+            }
+            $action = 'delete';
+            $label = t('common.action.deactivate');
+        } else {
+            $confirm = t('common.lifecycle.confirm_delete', ['name' => $name]);
+            $action = 'delete';
+            $label = t('common.action.delete');
+        }
+        return '<form method="post" action="' . e($url) . '" style="margin:0;display:inline"'
+            . ' onsubmit="return confirm(' . e(json_encode($confirm, JSON_UNESCAPED_UNICODE)) . ')">'
+            . csrf_field()
+            . '<input type="hidden" name="action" value="' . $action . '">'
+            . '<input type="hidden" name="id" value="' . $id . '">'
+            . '<button class="btn ghost" type="submit">' . $label . '</button></form>';
+    }
 }

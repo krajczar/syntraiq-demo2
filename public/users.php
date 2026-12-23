@@ -12,6 +12,13 @@ $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'users', 'users');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('users');
     $username = trim((string)($_POST['username'] ?? ''));
     $name = trim((string)($_POST['display_name'] ?? ''));
@@ -27,6 +34,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($editId === 0 && $password === '') {
         $errors[] = t('users.error.password');
     }
+    if ($editId > 0 && !$errors) {
+        // A demo felhasználó átnevezése és az utolsó admin lefokozása
+        // megkerülné az inaktiválási védelmet, ezért ezek is tiltottak.
+        $stmt = $db->prepare('SELECT username, role, active FROM users WHERE id = :id');
+        $stmt->execute(['id' => $editId]);
+        $existing = $stmt->fetch();
+        if ($existing && $existing['username'] === 'demo' && $username !== 'demo') {
+            $errors[] = t('common.lifecycle.protected_demo');
+        } elseif ($existing && $existing['role'] === 'admin' && (int)$existing['active'] && $role !== 'admin'
+            && (int)$db->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1")->fetchColumn() <= 1) {
+            $errors[] = t('common.lifecycle.protected_last_admin');
+        }
+    }
     if (!$errors) {
         try {
             if ($editId > 0) {
@@ -40,11 +60,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = t('users.error.duplicate');
         }
     }
+    }
 }
 
-$users = Data::users($db);
+$showInactive = !empty($_GET['show_inactive']);
+$allUsers = Data::users($db, true);
+$users = array_values(array_filter($allUsers, fn($u) => $showInactive || (int)$u['active']));
 $edit = null;
-foreach ($users as $u) {
+foreach ($allUsers as $u) {
     if ((int)$u['id'] === $editId) {
         $edit = $u;
     }
@@ -99,7 +122,11 @@ View::header('users.title', 'users');
 <?php endif; ?>
 </section>
 
-<p class="muted"><?= t('users.count', ['count' => count($users)]) ?></p>
+<form class="toolbar" method="get">
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
+  <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
+  <span class="muted"><?= t('users.count', ['count' => count($users)]) ?></span>
+</form>
 <section class="card table-card">
   <table>
     <thead>
@@ -113,12 +140,15 @@ View::header('users.title', 'users');
     </thead>
     <tbody>
       <?php foreach ($users as $u): ?>
-      <tr>
+      <tr<?= (int)$u['active'] ? '' : ' class="inactive"' ?>>
         <td><strong><?= e($u['username']) ?></strong></td>
-        <td><?= e($u['display_name']) ?></td>
+        <td><?= e($u['display_name']) ?><?= (int)$u['active'] ? '' : View::inactiveBadge() ?></td>
         <td><?= t('common.role.' . $u['role']) ?></td>
         <td><?= t('users.language.' . $u['language']) ?></td>
-        <?php if (Auth::canWrite('users')): ?><td><a class="btn ghost" href="/users.php?id=<?= (int)$u['id'] ?>"><?= t('users.action.edit') ?></a></td><?php endif; ?>
+        <?php if (Auth::canWrite('users')): ?><td>
+          <?php if ((int)$u['active']): ?><a class="btn ghost" href="/users.php?id=<?= (int)$u['id'] ?>"><?= t('users.action.edit') ?></a><?php endif; ?>
+          <?= View::lifecycleForm('/users.php', (int)$u['id'], (bool)(int)$u['active'], 0, $u['username'], true) ?>
+        </td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
     </tbody>

@@ -28,6 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = null;
         }
     }
+    // Inaktív felhasználó nem léphet be (általános hibaüzenettel).
+    if ($user && !(int)($user['active'] ?? 1)) {
+        $user = null;
+    }
     if ($user) {
         session_regenerate_id(true);
         unset($_SESSION['csrf_token']); // CSRF-token rotálása belépéskor

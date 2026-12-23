@@ -11,6 +11,13 @@ $types = ['customer', 'supplier', 'both'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
+    $lifecycle = lifecycle_action($db, 'partners', 'partners');
+    if ($lifecycle) {
+        $notice = $lifecycle['notice'];
+        if ($lifecycle['error']) {
+            $errors[] = $lifecycle['error'];
+        }
+    } else {
     Auth::requireWrite('partners');
     $code = trim((string)($_POST['code'] ?? ''));
     $name = trim((string)($_POST['name'] ?? ''));
@@ -39,14 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = t('partners.error.duplicate');
         }
     }
+    }
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
 $typeFilter = in_array($_GET['type'] ?? '', $types, true) ? $_GET['type'] : '';
-$partners = Data::partners($db);
+$showInactive = !empty($_GET['show_inactive']);
+$partners = Data::partners($db, true);
 $filtered = array_values(array_filter($partners, fn($p) =>
-    ($typeFilter === '' || $p['type'] === $typeFilter || $p['type'] === 'both')
+    ($showInactive || (int)$p['active'])
+    && ($typeFilter === '' || $p['type'] === $typeFilter || $p['type'] === 'both')
     && ($q === '' || stripos($p['code'] . ' ' . $p['name'] . ' ' . $p['city'] . ' ' . $p['contact'], $q) !== false)));
+$refs = Auth::role() === 'admin' ? Data::referenceCounts($db, 'partners', array_column($filtered, 'id')) : [];
 $edit = null;
 foreach ($partners as $p) {
     if ((int)$p['id'] === $editId) {
@@ -113,6 +124,7 @@ View::header('partners.title', 'partners');
     <option value="<?= e($type) ?>"<?= $typeFilter === $type ? ' selected' : '' ?>><?= t('common.status.' . $type) ?></option>
     <?php endforeach; ?>
   </select>
+  <label class="check"><input type="checkbox" name="show_inactive" value="1"<?= $showInactive ? ' checked' : '' ?>> <?= t('common.lifecycle.show_inactive') ?></label>
   <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
   <span class="muted"><?= t('partners.count', ['count' => count($filtered)]) ?></span>
 </form>
@@ -139,14 +151,17 @@ View::header('partners.title', 'partners');
     </thead>
     <tbody>
       <?php foreach ($filtered as $p): ?>
-      <tr>
+      <tr<?= (int)$p['active'] ? '' : ' class="inactive"' ?>>
         <td><strong><?= e($p['code']) ?></strong></td>
-        <td><?= e($p['name']) ?></td>
+        <td><?= e($p['name']) ?><?= (int)$p['active'] ? '' : View::inactiveBadge() ?></td>
         <td><?= View::statusBadge($p['type']) ?></td>
         <td><?= e($p['contact'] ?: '—') ?><?php if ($p['email']): ?><br><small class="muted"><?= e($p['email']) ?></small><?php endif; ?></td>
         <td><?= e($p['city'] ?: '—') ?></td>
         <td class="num"><?= t('partners.terms.days', ['count' => (int)$p['payment_terms']]) ?></td>
-        <?php if (Auth::canWrite('partners')): ?><td><a class="btn ghost" href="/partners.php?id=<?= (int)$p['id'] ?>"><?= t('common.action.edit') ?></a></td><?php endif; ?>
+        <td>
+          <?php if (Auth::canWrite('partners') && (int)$p['active']): ?><a class="btn ghost" href="/partners.php?id=<?= (int)$p['id'] ?>"><?= t('common.action.edit') ?></a><?php endif; ?>
+          <?php if (Auth::role() === 'admin'): ?><?= View::lifecycleForm('/partners.php', (int)$p['id'], (bool)(int)$p['active'], $refs[(int)$p['id']] ?? 0, $p['code']) ?><?php endif; ?>
+        </td>
       </tr>
       <?php endforeach; ?>
     </tbody>
