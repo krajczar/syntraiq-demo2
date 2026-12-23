@@ -527,6 +527,197 @@ function industry_migrate(PDO $pdo): void
                             $day($next)]);
         }
     }
+    // --- Második kör folytatása (2026-12-23): audit/LPA, ECN,
+    //     diszpozíció/karantén, validáció, EDI/ASN nyilvántartás ---
+    $schema3 = [
+        "CREATE TABLE IF NOT EXISTS audits (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            type VARCHAR(20) NOT NULL DEFAULT 'internal',
+            area VARCHAR(150) NOT NULL DEFAULT '',
+            planned_date DATE NULL,
+            auditor VARCHAR(100) NOT NULL DEFAULT '',
+            status VARCHAR(30) NOT NULL DEFAULT 'planned',
+            score_percent DECIMAL(5,1) NULL
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS audit_findings (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            audit_id INT NOT NULL,
+            checkpoint VARCHAR(250) NOT NULL,
+            result VARCHAR(20) NOT NULL DEFAULT 'conform',
+            finding VARCHAR(300) NOT NULL DEFAULT '',
+            action VARCHAR(300) NOT NULL DEFAULT '',
+            owner VARCHAR(100) NOT NULL DEFAULT '',
+            due_date DATE NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'open',
+            FOREIGN KEY (audit_id) REFERENCES audits(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS ecn_changes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            title VARCHAR(200) NOT NULL,
+            product_id INT NULL,
+            process_desc VARCHAR(200) NOT NULL DEFAULT '',
+            risk_level VARCHAR(20) NOT NULL DEFAULT 'medium',
+            ppap_required TINYINT(1) NOT NULL DEFAULT 0,
+            ppap_id INT NULL,
+            customer_approval VARCHAR(30) NOT NULL DEFAULT 'not_required',
+            status VARCHAR(30) NOT NULL DEFAULT 'draft',
+            owner VARCHAR(100) NOT NULL DEFAULT '',
+            due_date DATE NULL,
+            FOREIGN KEY (product_id) REFERENCES products(id),
+            FOREIGN KEY (ppap_id) REFERENCES ppap_packages(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS dispositions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            material_lot_id INT NULL,
+            finished_lot_id INT NULL,
+            location VARCHAR(100) NOT NULL DEFAULT '',
+            reason VARCHAR(250) NOT NULL DEFAULT '',
+            qty DECIMAL(12,2) NOT NULL DEFAULT 0,
+            decision VARCHAR(30) NOT NULL DEFAULT 'pending',
+            status VARCHAR(30) NOT NULL DEFAULT 'open',
+            owner VARCHAR(100) NOT NULL DEFAULT '',
+            due_date DATE NULL,
+            FOREIGN KEY (material_lot_id) REFERENCES material_lots(id),
+            FOREIGN KEY (finished_lot_id) REFERENCES finished_lots(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS validations (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            subject VARCHAR(200) NOT NULL,
+            cleanroom_id INT NULL,
+            machine_id INT NULL,
+            phase VARCHAR(10) NOT NULL DEFAULT 'DQ',
+            status VARCHAR(30) NOT NULL DEFAULT 'planned',
+            protocol_no VARCHAR(60) NOT NULL DEFAULT '',
+            requal_due_date DATE NULL,
+            owner VARCHAR(100) NOT NULL DEFAULT '',
+            FOREIGN KEY (cleanroom_id) REFERENCES cleanrooms(id),
+            FOREIGN KEY (machine_id) REFERENCES machines(id)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS edi_messages (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            code VARCHAR(30) NOT NULL UNIQUE,
+            type VARCHAR(20) NOT NULL DEFAULT 'calloff',
+            partner_id INT NULL,
+            product_id INT NULL,
+            finished_lot_id INT NULL,
+            qty INT NOT NULL DEFAULT 0,
+            due_date DATE NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'received',
+            reference VARCHAR(100) NOT NULL DEFAULT '',
+            FOREIGN KEY (partner_id) REFERENCES partners(id),
+            FOREIGN KEY (product_id) REFERENCES products(id),
+            FOREIGN KEY (finished_lot_id) REFERENCES finished_lots(id)
+        ) ENGINE=InnoDB",
+    ];
+    foreach ($schema3 as $sql) {
+        $pdo->exec($sql);
+    }
+
+    if ($count('audits') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO audits (code, type, area, planned_date, auditor, status, score_percent)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute(['AUD-2026-0001', 'lpa', 'Fröccsöntő cella 1', $day('-7 days'),
+                        'Minőség Mária', 'closed', 75.0]);
+        $auditId = (int)$pdo->lastInsertId();
+        $stmt->execute(['AUD-2026-0002', 'internal', 'Raktár és karantén', $day('+10 days'),
+                        'Minőség Mária', 'in_progress', null]);
+        $audit2Id = (int)$pdo->lastInsertId();
+        $find = $pdo->prepare(
+            'INSERT INTO audit_findings (audit_id, checkpoint, result, finding, action, owner, due_date, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            [$auditId, 'Beállítási lap a gépnél van és érvényes?', 'conform', '', '', '', null, 'closed'],
+            [$auditId, 'FIFO betartása az alapanyagoknál?', 'conform', '', '', '', null, 'closed'],
+            [$auditId, 'Zárolt anyag elkülönítve és jelölve?', 'minor',
+             'Egy zárolt sarzs jelölése hiányos volt', 'Jelölés pótlása, oktatás', 'Operátor Ottó', $day('-2 days'), 'closed'],
+            [$auditId, 'Mérőeszköz kalibrálása érvényes?', 'conform', '', '', '', null, 'closed'],
+            [$audit2Id, 'Karantén hely kijelölve és zárt?', 'conform', '', '', '', null, 'closed'],
+            [$audit2Id, 'Lejárt alapanyag kivonva a készletből?', 'major',
+             'Egy lejárt sarzs még jóváhagyott állapotban volt', 'Sarzs zárolása, készlet-átvizsgálás',
+             'Minőség Mária', $day('+5 days'), 'open'],
+        ] as $row) {
+            $find->execute($row);
+        }
+    }
+    if ($count('ecn_changes') === 0) {
+        $ppapId = function (string $productCode) use ($pdo): ?int {
+            $stmt = $pdo->prepare(
+                'SELECT pp.id FROM ppap_packages pp JOIN products pr ON pr.id = pp.product_id
+                 WHERE pr.code = ? ORDER BY pp.id LIMIT 1'
+            );
+            $stmt->execute([$productCode]);
+            $id = $stmt->fetchColumn();
+            return $id === false ? null : (int)$id;
+        };
+        $stmt = $pdo->prepare(
+            'INSERT INTO ecn_changes (code, title, product_id, process_desc, risk_level, ppap_required,
+                ppap_id, customer_approval, status, owner, due_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['ECN-2026-0001', 'Szerszámbetét módosítás sorja ellen', 'P-1002', 'Fröccsöntés',
+             'high', 1, 'P-1002', 'pending', 'approved', 'Minőség Mária', '+21 days'],
+            ['ECN-2026-0002', 'Csomagolási egység 100-ról 120 db-ra', 'P-1001', 'Csomagolás',
+             'low', 0, null, 'not_required', 'implemented', 'Operátor Ottó', '+7 days'],
+        ] as [$code, $title, $product, $process, $risk, $required, $ppapProduct, $approval, $status, $owner, $due]) {
+            $stmt->execute([$code, $title, $idBy('products', $product), $process, $risk, $required,
+                            $ppapProduct ? $ppapId($ppapProduct) : null, $approval, $status, $owner, $day($due)]);
+        }
+    }
+    if ($count('dispositions') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO dispositions (code, material_lot_id, finished_lot_id, location, reason, qty, decision, status, owner, due_date)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute(['Q-2026-0001', $idBy('material_lots', 'POM-2026-052'), null,
+                        'Karantén A1', 'Bejövő ellenőrzés: 9 hibás 200-ból, sarzs elutasítva',
+                        800, 'pending', 'open', 'Minőség Mária', $day('+6 days')]);
+    }
+    if ($count('validations') === 0) {
+        $machineId2 = function (string $name) use ($pdo): ?int {
+            $stmt = $pdo->prepare('SELECT id FROM machines WHERE name = ?');
+            $stmt->execute([$name]);
+            $id = $stmt->fetchColumn();
+            return $id === false ? null : (int)$id;
+        };
+        $stmt = $pdo->prepare(
+            'INSERT INTO validations (code, subject, cleanroom_id, machine_id, phase, status, protocol_no, requal_due_date, owner)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['VAL-2026-0001', 'Tisztatér 1 – fröccsöntő cella', 'CR-01', null, 'DQ', 'approved', 'VP-CR01-DQ', '+700 days'],
+            ['VAL-2026-0002', 'Tisztatér 1 – fröccsöntő cella', 'CR-01', null, 'IQ', 'approved', 'VP-CR01-IQ', '+700 days'],
+            ['VAL-2026-0003', 'Tisztatér 1 – fröccsöntő cella', 'CR-01', null, 'OQ', 'approved', 'VP-CR01-OQ', '+40 days'],
+            ['VAL-2026-0004', 'Tisztatér 1 – fröccsöntő cella', 'CR-01', null, 'PQ', 'in_progress', 'VP-CR01-PQ', '+700 days'],
+            ['VAL-2026-0005', 'ENGEL 120/1 fröccsöntő gép', null, 'ENGEL 120/1', 'IQ', 'approved', 'VP-ENGEL-IQ', '-10 days'],
+        ] as [$code, $subject, $room, $machine, $phase, $status, $protocol, $due]) {
+            $stmt->execute([$code, $subject, $room ? $idBy('cleanrooms', $room) : null,
+                            $machine ? $machineId2($machine) : null, $phase, $status, $protocol,
+                            $day($due), 'Minőség Mária']);
+        }
+    }
+    if ($count('edi_messages') === 0) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO edi_messages (code, type, partner_id, product_id, finished_lot_id, qty, due_date, status, reference)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['DEL-2026-0001', 'calloff', 'V-001', 'P-1001', null, 8500, '+5 days', 'confirmed', 'Vevői lehívás, heti ütemezés'],
+            ['DEL-2026-0002', 'calloff', 'V-002', 'P-1002', null, 6200, '+12 days', 'received', 'Vevői lehívás'],
+            ['ASN-2026-0001', 'asn', 'V-001', 'P-1001', 'FG-2026-1201', 4200, '-2 days', 'shipped', 'Szállítási értesítő nyilvántartásban'],
+        ] as [$code, $type, $partner, $product, $lot, $qty, $due, $status, $ref]) {
+            $stmt->execute([$code, $type, $idBy('partners', $partner), $idBy('products', $product),
+                            $lot ? $idBy('finished_lots', $lot) : null, $qty, $day($due), $status, $ref]);
+        }
+    }
+
 }
 
 if (PHP_SAPI === 'cli' && realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {

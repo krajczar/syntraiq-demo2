@@ -661,4 +661,298 @@ final class Industry
         )->execute(['r' => $roomId, 'm' => $method, 'a' => $agent,
                     'by' => $performedBy, 'v' => $verifiedBy, 'n' => $nextDue]);
     }
+
+    // --- Második kör: audit/LPA, ECN, diszpozíció, validáció, EDI/ASN ---
+
+    public static function audits(PDO $db): array
+    {
+        return $db->query(
+            "SELECT a.*,
+                    (SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id) AS finding_count,
+                    (SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id AND f.status = 'open') AS open_count,
+                    (SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id AND f.result = 'conform') AS conform_count,
+                    (SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id AND f.result IN ('minor','major')) AS nonconform_count
+             FROM audits a ORDER BY a.planned_date ASC, a.id DESC"
+        )->fetchAll();
+    }
+
+    public static function auditFindings(PDO $db, int $auditId): array
+    {
+        $stmt = $db->prepare('SELECT * FROM audit_findings WHERE audit_id = :id ORDER BY id ASC');
+        $stmt->execute(['id' => $auditId]);
+        return $stmt->fetchAll();
+    }
+
+    public static function createAudit(PDO $db, string $type, string $area, ?string $planned, string $auditor): string
+    {
+        $code = 'AUD-' . date('Y') . '-' . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare('INSERT INTO audits (code, type, area, planned_date, auditor, status) VALUES (:c,:t,:a,:p,:au,:s)')
+            ->execute(['c' => $code, 't' => $type, 'a' => $area, 'p' => $planned, 'au' => $auditor, 's' => 'planned']);
+        return $code;
+    }
+
+    public static function createAuditFinding(PDO $db, int $auditId, string $checkpoint, string $result,
+        string $finding, string $action, string $owner, ?string $due): void
+    {
+        $status = $result === 'conform' || $result === 'na' ? 'closed' : 'open';
+        $db->prepare(
+            'INSERT INTO audit_findings (audit_id, checkpoint, result, finding, action, owner, due_date, status)
+             VALUES (:a,:c,:r,:f,:ac,:o,:d,:s)'
+        )->execute(['a' => $auditId, 'c' => $checkpoint, 'r' => $result, 'f' => $finding,
+                    'ac' => $action, 'o' => $owner, 'd' => $due, 's' => $status]);
+        $db->prepare("UPDATE audits SET status = 'in_progress' WHERE id = :id AND status = 'planned'")
+            ->execute(['id' => $auditId]);
+    }
+
+    public static function closeAuditFinding(PDO $db, int $id): void
+    {
+        $db->prepare("UPDATE audit_findings SET status = 'closed' WHERE id = :id")->execute(['id' => $id]);
+    }
+
+    /** Kapu: audit csak megállapítással és nyitott tétel nélkül zárható; pontszám számolva. */
+    public static function closeAudit(PDO $db, int $id): ?string
+    {
+        $stmt = $db->prepare('SELECT * FROM audits WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        if (!$stmt->fetch()) {
+            return 'no_findings';
+        }
+        $counts = $db->prepare(
+            "SELECT COUNT(*) AS total,
+                    SUM(status = 'open') AS open_count,
+                    SUM(result = 'conform') AS conform_count,
+                    SUM(result IN ('minor','major')) AS nonconform_count
+             FROM audit_findings WHERE audit_id = :id"
+        );
+        $counts->execute(['id' => $id]);
+        $row = $counts->fetch();
+        if ((int)$row['total'] === 0) {
+            return 'no_findings';
+        }
+        if ((int)$row['open_count'] > 0) {
+            return 'open_findings';
+        }
+        $scored = (int)$row['conform_count'] + (int)$row['nonconform_count'];
+        $score = $scored > 0 ? round((int)$row['conform_count'] / $scored * 100, 1) : null;
+        $db->prepare("UPDATE audits SET status = 'closed', score_percent = :s WHERE id = :id")
+            ->execute(['s' => $score, 'id' => $id]);
+        return null;
+    }
+
+    public static function ecnChanges(PDO $db): array
+    {
+        return $db->query(
+            "SELECT e.*, pr.name AS product_name, pp.status AS ppap_status,
+                    pp.elements_done AS ppap_elements
+             FROM ecn_changes e
+             LEFT JOIN products pr ON pr.id = e.product_id
+             LEFT JOIN ppap_packages pp ON pp.id = e.ppap_id
+             ORDER BY e.due_date ASC, e.id DESC"
+        )->fetchAll();
+    }
+
+    public static function createEcn(PDO $db, string $title, ?int $productId, string $process,
+        string $risk, bool $ppapRequired, ?int $ppapId, string $customerApproval,
+        string $owner, ?string $due): string
+    {
+        $code = 'ECN-' . date('Y') . '-' . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        if ($ppapRequired && $customerApproval === 'not_required') {
+            $customerApproval = 'pending';
+        }
+        $db->prepare(
+            'INSERT INTO ecn_changes (code, title, product_id, process_desc, risk_level, ppap_required,
+                ppap_id, customer_approval, status, owner, due_date)
+             VALUES (:c,:t,:pr,:p,:r,:req,:pp,:ca,:s,:o,:d)'
+        )->execute(['c' => $code, 't' => $title, 'pr' => $productId, 'p' => $process, 'r' => $risk,
+                    'req' => $ppapRequired ? 1 : 0, 'pp' => $ppapId, 'ca' => $customerApproval,
+                    's' => 'draft', 'o' => $owner, 'd' => $due]);
+        return $code;
+    }
+
+    /** PPAP-kapu: bevezetés/lezárás csak kész újrabeküldéssel és vevői jóváhagyással. */
+    public static function updateEcnStatus(PDO $db, int $id, string $status, string $customerApproval): ?string
+    {
+        $stmt = $db->prepare(
+            'SELECT e.*, pp.status AS ppap_status FROM ecn_changes e
+             LEFT JOIN ppap_packages pp ON pp.id = e.ppap_id WHERE e.id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+        $ecn = $stmt->fetch();
+        if (!$ecn) {
+            return 'ppap_gate';
+        }
+        if (in_array($status, ['implemented', 'closed'], true) && (int)$ecn['ppap_required'] === 1) {
+            $ppapOk = in_array($ecn['ppap_status'] ?? '', ['approved', 'conditional'], true);
+            if (!$ppapOk || $customerApproval !== 'approved') {
+                return 'ppap_gate';
+            }
+        }
+        $db->prepare('UPDATE ecn_changes SET status = :s, customer_approval = :ca WHERE id = :id')
+            ->execute(['s' => $status, 'ca' => $customerApproval, 'id' => $id]);
+        return null;
+    }
+
+    /** ECN-kapu a PPAP oldalon: jóváhagyás csak 18/18 elemmel, ha ECN újrabeküldést kér. */
+    public static function ppapEcnGate(PDO $db, int $ppapId, string $newStatus, int $elementsDone): bool
+    {
+        if (!in_array($newStatus, ['approved', 'conditional'], true) || $elementsDone >= 18) {
+            return false;
+        }
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) FROM ecn_changes WHERE ppap_id = :id AND ppap_required = 1 AND status != 'closed'"
+        );
+        $stmt->execute(['id' => $ppapId]);
+        return (int)$stmt->fetchColumn() > 0;
+    }
+
+    public static function dispositions(PDO $db): array
+    {
+        return $db->query(
+            "SELECT d.*, ml.code AS material_code, fl.code AS finished_code
+             FROM dispositions d
+             LEFT JOIN material_lots ml ON ml.id = d.material_lot_id
+             LEFT JOIN finished_lots fl ON fl.id = d.finished_lot_id
+             ORDER BY d.due_date ASC, d.id DESC"
+        )->fetchAll();
+    }
+
+    public static function createDisposition(PDO $db, ?int $materialLotId, ?int $finishedLotId,
+        string $location, string $reason, float $qty, string $owner, ?string $due): string
+    {
+        $code = 'Q-' . date('Y') . '-' . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare(
+            'INSERT INTO dispositions (code, material_lot_id, finished_lot_id, location, reason, qty, decision, status, owner, due_date)
+             VALUES (:c,:m,:f,:l,:r,:q,:d,:s,:o,:due)'
+        )->execute(['c' => $code, 'm' => $materialLotId, 'f' => $finishedLotId, 'l' => $location,
+                    'r' => $reason, 'q' => $qty, 'd' => 'pending', 's' => 'open', 'o' => $owner, 'due' => $due]);
+        // Karanténba vétel: a sarzs zárolódik.
+        if ($materialLotId) {
+            $db->prepare("UPDATE material_lots SET status = 'quarantine' WHERE id = :id")->execute(['id' => $materialLotId]);
+        }
+        if ($finishedLotId) {
+            $db->prepare("UPDATE finished_lots SET status = 'quarantine' WHERE id = :id")->execute(['id' => $finishedLotId]);
+        }
+        return $code;
+    }
+
+    /** Döntés és lezárás; a döntés visszahat a sarzs állapotára. */
+    public static function decideDisposition(PDO $db, int $id, string $decision, bool $close): ?string
+    {
+        $stmt = $db->prepare('SELECT * FROM dispositions WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return 'no_decision';
+        }
+        if ($close && $decision === 'pending') {
+            return 'no_decision';
+        }
+        $materialStatus = match ($decision) {
+            'use_as_is' => 'approved',
+            'scrap', 'return' => 'rejected',
+            default => 'quarantine',
+        };
+        $finishedStatus = match ($decision) {
+            'use_as_is' => 'in_stock',
+            'scrap', 'return' => 'scrapped',
+            default => 'quarantine',
+        };
+        if ($row['material_lot_id']) {
+            $db->prepare('UPDATE material_lots SET status = :s WHERE id = :id')
+                ->execute(['s' => $materialStatus, 'id' => (int)$row['material_lot_id']]);
+        }
+        if ($row['finished_lot_id']) {
+            $db->prepare('UPDATE finished_lots SET status = :s WHERE id = :id')
+                ->execute(['s' => $finishedStatus, 'id' => (int)$row['finished_lot_id']]);
+        }
+        $db->prepare('UPDATE dispositions SET decision = :d, status = :s WHERE id = :id')
+            ->execute(['d' => $decision, 's' => $close ? 'closed' : ($decision === 'pending' ? 'open' : 'decided'),
+                       'id' => $id]);
+        return null;
+    }
+
+    public const VALIDATION_PHASES = ['DQ', 'IQ', 'OQ', 'PQ', 'PV'];
+
+    public static function validations(PDO $db): array
+    {
+        return $db->query(
+            "SELECT v.*, cr.code AS room_code, m.name AS machine_name
+             FROM validations v
+             LEFT JOIN cleanrooms cr ON cr.id = v.cleanroom_id
+             LEFT JOIN machines m ON m.id = v.machine_id
+             ORDER BY v.requal_due_date ASC, v.id DESC"
+        )->fetchAll();
+    }
+
+    /** Fázissorrend-kapu: jóváhagyás csak az előző fázis jóváhagyása után. */
+    public static function createValidation(PDO $db, string $subject, ?int $roomId, ?int $machineId,
+        string $phase, string $status, string $protocol, ?string $requalDue, string $owner): ?string
+    {
+        if ($status === 'approved') {
+            $idx = array_search($phase, self::VALIDATION_PHASES, true);
+            if ($idx !== false && $idx > 0) {
+                $stmt = $db->prepare(
+                    "SELECT COUNT(*) FROM validations WHERE subject = :s AND phase = :p AND status = 'approved'"
+                );
+                $stmt->execute(['s' => $subject, 'p' => self::VALIDATION_PHASES[$idx - 1]]);
+                if ((int)$stmt->fetchColumn() === 0) {
+                    return 'phase_order';
+                }
+            }
+        }
+        $code = 'VAL-' . date('Y') . '-' . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare(
+            'INSERT INTO validations (code, subject, cleanroom_id, machine_id, phase, status, protocol_no, requal_due_date, owner)
+             VALUES (:c,:s,:r,:m,:p,:st,:pr,:due,:o)'
+        )->execute(['c' => $code, 's' => $subject, 'r' => $roomId, 'm' => $machineId, 'p' => $phase,
+                    'st' => $status, 'pr' => $protocol, 'due' => $requalDue, 'o' => $owner]);
+        return null;
+    }
+
+    public static function validationStatus(array $row): string
+    {
+        $due = $row['requal_due_date'] ?? null;
+        if (!$due) {
+            return 'valid';
+        }
+        if ($due < date('Y-m-d')) {
+            return 'expired';
+        }
+        if ($due <= date('Y-m-d', strtotime('+60 days'))) {
+            return 'expiring';
+        }
+        return 'valid';
+    }
+
+    public static function ediMessages(PDO $db, int $limit = 30): array
+    {
+        $stmt = $db->prepare(
+            "SELECT e.*, pa.name AS partner_name, pr.name AS product_name, fl.code AS finished_code
+             FROM edi_messages e
+             LEFT JOIN partners pa ON pa.id = e.partner_id
+             LEFT JOIN products pr ON pr.id = e.product_id
+             LEFT JOIN finished_lots fl ON fl.id = e.finished_lot_id
+             ORDER BY e.due_date ASC, e.id DESC LIMIT :lim"
+        );
+        $stmt->bindValue('lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public static function createEdiMessage(PDO $db, string $type, ?int $partnerId, ?int $productId,
+        ?int $finishedLotId, int $qty, ?string $due, string $status, string $reference): string
+    {
+        $code = ($type === 'asn' ? 'ASN-' : 'DEL-') . date('Y') . '-'
+            . str_pad((string)random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare(
+            'INSERT INTO edi_messages (code, type, partner_id, product_id, finished_lot_id, qty, due_date, status, reference)
+             VALUES (:c,:t,:pa,:pr,:f,:q,:d,:s,:r)'
+        )->execute(['c' => $code, 't' => $type, 'pa' => $partnerId, 'pr' => $productId,
+                    'f' => $finishedLotId, 'q' => $qty, 'd' => $due, 's' => $status, 'r' => $reference]);
+        if ($type === 'asn' && $finishedLotId && $status === 'shipped') {
+            $db->prepare("UPDATE finished_lots SET asn_status = 'sent', status = 'shipped' WHERE id = :id")
+                ->execute(['id' => $finishedLotId]);
+        }
+        return $code;
+    }
 }

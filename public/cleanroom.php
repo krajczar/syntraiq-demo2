@@ -85,6 +85,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 trim((string)($_POST['verified_by'] ?? '')),
                 (string)($_POST['next_due_date'] ?? '') ?: null);
             $notice = t('cleanroom.cleaning.saved');
+        } elseif ($action === 'validation') {
+            $subject = trim((string)($_POST['subject'] ?? ''));
+            if ($subject === '') {
+                $errors[] = t('cleanroom.error.code_name');
+            } else {
+                $error = Industry::createValidation($db, $subject,
+                    (int)($_POST['cleanroom_id'] ?? 0) ?: null,
+                    (int)($_POST['machine_id'] ?? 0) ?: null,
+                    in_array($_POST['phase'] ?? '', Industry::VALIDATION_PHASES, true) ? $_POST['phase'] : 'DQ',
+                    in_array($_POST['status'] ?? '', ['planned', 'in_progress', 'approved', 'failed'], true)
+                        ? $_POST['status'] : 'planned',
+                    trim((string)($_POST['protocol_no'] ?? '')),
+                    (string)($_POST['requal_due_date'] ?? '') ?: null,
+                    trim((string)($_POST['owner'] ?? '')) ?: ($_SESSION['user']['display_name'] ?? ''));
+                if ($error !== null) { $errors[] = t('cleanroom.validation.error.' . $error); }
+                else { $notice = t('cleanroom.validation.saved'); }
+            }
         }
     } catch (PDOException) {
         $errors[] = t('cleanroom.error.duplicate');
@@ -102,6 +119,9 @@ $machines = Data::machines($db);
 $pendingClearances = count(array_filter($clearances, fn($c) => $c['status'] === 'pending'));
 $cleaningDue = count(array_filter($cleaningLogs,
     fn($c) => $c['next_due_date'] && $c['next_due_date'] <= date('Y-m-d', strtotime('+1 day'))));
+$validations = Industry::validations($db);
+$validationDue = count(array_filter($validations,
+    fn($v) => Industry::validationStatus($v) !== 'valid'));
 $canWrite = Auth::canWrite('cleanroom');
 
 View::header('cleanroom.title', 'cleanroom');
@@ -121,6 +141,8 @@ View::header('cleanroom.title', 'cleanroom');
     <span class="kpi-value"><?= $fmt->number($pendingClearances) ?></span></article>
   <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.kpi.cleaning_due') ?></span>
     <span class="kpi-value"><?= $fmt->number($cleaningDue) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('cleanroom.validation.kpi.due') ?></span>
+    <span class="kpi-value"><?= $fmt->number($validationDue) ?></span></article>
 </section>
 
 <section class="grid-2">
@@ -265,6 +287,28 @@ View::header('cleanroom.title', 'cleanroom');
   </table>
 </section>
 
+<section class="card table-card">
+  <h2><?= t('cleanroom.validation.title') ?></h2>
+  <p class="muted"><?= t('cleanroom.validation.help') ?></p>
+  <table>
+    <thead><tr><th><?= t('cleanroom.col.code') ?></th><th><?= t('cleanroom.validation.col.subject') ?></th>
+    <th><?= t('cleanroom.validation.col.phase') ?></th><th><?= t('cleanroom.validation.col.protocol') ?></th>
+    <th><?= t('cleanroom.col.room') ?></th><th><?= t('cleanroom.validation.col.owner') ?></th>
+    <th><?= t('cleanroom.validation.col.requal_due') ?></th><th><?= t('cleanroom.col.status') ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($validations as $val): $vstatus = Industry::validationStatus($val); ?>
+    <tr><td><strong><?= e($val['code']) ?></strong></td><td><?= e($val['subject']) ?></td>
+    <td><strong><?= e($val['phase']) ?></strong></td><td><?= e($val['protocol_no']) ?></td>
+    <td><?= e($val['room_code'] ?? $val['machine_name'] ?? '—') ?></td><td><?= e($val['owner']) ?></td>
+    <td><?= $fmt->date($val['requal_due_date']) ?>
+      <?php if ($vstatus !== 'valid'): ?><span class="badge <?= $vstatus === 'expired' ? 'st-maintenance' : 'st-setup' ?>">
+        <?= t('automotive.validity.' . $vstatus) ?></span><?php endif; ?></td>
+    <td><?= t('cleanroom.validation.status.' . $val['status']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
 <?php if ($canWrite): ?>
 <section class="card">
   <h2><?= t('cleanroom.new.title') ?></h2>
@@ -354,6 +398,32 @@ View::header('cleanroom.title', 'cleanroom');
       <label><?= t('cleanroom.col.performed_by') ?><input type="text" name="performed_by"></label>
       <label><?= t('cleanroom.col.verified_by') ?><input type="text" name="verified_by"></label>
       <label><?= t('cleanroom.col.next_due') ?><input type="date" name="next_due_date"></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('cleanroom.validation.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="validation">
+      <label><?= t('cleanroom.validation.col.subject') ?><input type="text" name="subject" required></label>
+      <label><?= t('cleanroom.col.room') ?><select name="cleanroom_id">
+        <option value="0">—</option>
+        <?php foreach ($rooms as $room): ?><option value="<?= (int)$room['id'] ?>"><?= e($room['code']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.col.machine') ?><select name="machine_id">
+        <option value="0">—</option>
+        <?php foreach ($machines as $machine): ?><option value="<?= (int)$machine['id'] ?>"><?= e($machine['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.validation.col.phase') ?><select name="phase">
+        <?php foreach (Industry::VALIDATION_PHASES as $phase): ?>
+        <option value="<?= e($phase) ?>"><?= e($phase) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.col.status') ?><select name="status">
+        <?php foreach (['planned', 'in_progress', 'approved', 'failed'] as $st): ?>
+        <option value="<?= e($st) ?>"><?= t('cleanroom.validation.status.' . $st) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('cleanroom.validation.col.protocol') ?><input type="text" name="protocol_no"></label>
+      <label><?= t('cleanroom.validation.col.requal_due') ?><input type="date" name="requal_due_date"></label>
+      <label><?= t('cleanroom.validation.col.owner') ?><input type="text" name="owner"></label>
       <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
     </form>
   </details>
