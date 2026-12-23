@@ -15,6 +15,8 @@ final class View
             ['products', '/products.php', 'common.nav.products', '▤'],
             ['production', '/production.php', 'common.nav.production', '▣'],
             ['quality', '/quality.php', 'common.nav.quality', '✓'],
+            ['automotive', '/automotive.php', 'common.nav.automotive', '⬣'],
+            ['cleanroom', '/cleanroom.php', 'common.nav.cleanroom', '◎'],
             ['setup', '/setup.php', 'common.nav.setup', '◎'],
             ['andon', '/andon.php', 'common.nav.andon', '◉'],
             ['maintenance', '/maintenance.php', 'common.nav.maintenance', '⚒'],

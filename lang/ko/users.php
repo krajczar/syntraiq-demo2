@@ -29,4 +29,5 @@ return [
     'users.language.en' => 'English',
     'users.language.de' => 'Deutsch',
     'users.language.ko' => '한국어',
+    'users.error.reserved_username' => '이 사용자 이름은 예약되어 있습니다.',
 ];

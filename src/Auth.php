@@ -13,7 +13,9 @@ declare(strict_types=1);
  */
 final class Auth
 {
+    /** Kiosztható szerepkörök. A superadmin nem kiosztható: csak a védett jenci fiók. */
     public const ROLES = ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'];
+    public const SUPERADMIN = 'superadmin';
 
     /** Olvasási jog oldalanként. Az admin minden oldalt olvashat. */
     private const READ = [
@@ -24,6 +26,8 @@ final class Auth
         'production'    => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'orders'        => ['admin', 'operator', 'quality', 'manager', 'viewer'],
         'quality'       => ['admin', 'operator', 'quality', 'manager', 'viewer'],
+        'automotive'    => ['admin', 'operator', 'quality', 'manager', 'viewer'],
+        'cleanroom'     => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'setup'         => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'andon'         => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'maintenance'   => ['admin', 'operator', 'maintenance', 'manager', 'viewer'],
@@ -48,6 +52,8 @@ final class Auth
         'production'    => ['admin', 'operator'],
         'orders'        => ['admin', 'operator'],
         'quality'       => ['admin', 'quality'],
+        'automotive'    => ['admin', 'quality', 'operator'],
+        'cleanroom'     => ['admin', 'quality', 'operator', 'maintenance'],
         'maintenance'   => ['admin', 'maintenance'],
         'andon'         => ['admin', 'operator', 'quality', 'maintenance'],
         'notifications' => ['admin'],
@@ -70,22 +76,27 @@ final class Auth
     public static function role(): string
     {
         $role = $_SESSION['user']['role'] ?? '';
-        return in_array($role, self::ROLES, true) ? $role : 'viewer';
+        return ($role === self::SUPERADMIN || in_array($role, self::ROLES, true)) ? $role : 'viewer';
+    }
+
+    public static function isSuperadmin(): bool
+    {
+        return self::role() === self::SUPERADMIN;
     }
 
     public static function canRead(string $page): bool
     {
-        return in_array(self::role(), self::READ[$page] ?? [], true);
+        return self::isSuperadmin() || in_array(self::role(), self::READ[$page] ?? [], true);
     }
 
     public static function canWrite(string $page): bool
     {
-        return in_array(self::role(), self::WRITE[$page] ?? [], true);
+        return self::isSuperadmin() || in_array(self::role(), self::WRITE[$page] ?? [], true);
     }
 
     public static function canPdf(string $doc): bool
     {
-        return in_array(self::role(), self::PDF[$doc] ?? [], true);
+        return self::isSuperadmin() || in_array(self::role(), self::PDF[$doc] ?? [], true);
     }
 
     /** Oldalszintű ellenőrzés: jogosulatlan elérésnél honosított 403 oldal. */
@@ -107,7 +118,7 @@ final class Auth
     /** Törlés/inaktiválás minden oldalon csak adminnak (2026-12-23). */
     public static function requireAdmin(string $page): void
     {
-        if (self::role() !== 'admin') {
+        if (!self::isSuperadmin() && self::role() !== 'admin') {
             self::forbidden($page);
         }
     }

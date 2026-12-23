@@ -108,4 +108,8 @@ return [
     'common.lifecycle.protected_self' => 'You cannot deactivate yourself.',
     'common.lifecycle.machine_token_note' => 'The machine API token becomes invalid; telemetry and CSV uploads will be rejected.',
     'common.lifecycle.machine_reactivate_note' => 'The old API token is not restored; generate a new one for the machine.',
+    'common.role.superadmin' => 'Super administrator',
+    'common.lifecycle.protected_superadmin' => 'The super administrator account cannot be deleted or deactivated, and nobody else can modify it.',
+    'common.nav.automotive' => 'Automotive',
+    'common.nav.cleanroom' => 'Cleanroom',
 ];

@@ -410,7 +410,7 @@ final class Data
     {
         $where = $includeInactive ? '' : 'WHERE active = 1';
         return $db->query(
-            "SELECT id, username, display_name, role, language, active FROM users $where
+            "SELECT id, username, display_name, role, language, active, must_change_password FROM users $where
              ORDER BY active DESC, username"
         )->fetchAll();
     }
@@ -877,6 +877,11 @@ final class Data
             return ['result' => 'already_inactive', 'label' => $label, 'refs' => 0];
         }
         if ($entity === 'users') {
+            $stmt = $db->prepare("SELECT role FROM users WHERE id = :id");
+            $stmt->execute(['id' => $id]);
+            if ($stmt->fetchColumn() === 'superadmin') {
+                return ['result' => 'protected_superadmin', 'label' => $label, 'refs' => 0];
+            }
             if ($label === 'demo') {
                 return ['result' => 'protected_demo', 'label' => $label, 'refs' => 0];
             }
@@ -953,6 +958,12 @@ final class Data
             $db->prepare("UPDATE $entity SET active = 1 WHERE id = :id")->execute(['id' => $id]);
         }
         return (string)$label;
+    }
+
+    public static function changeOwnPassword(PDO $db, string $username, string $password): void
+    {
+        $db->prepare('UPDATE users SET password_hash = :p, must_change_password = 0 WHERE username = :u')
+            ->execute(['p' => password_hash($password, PASSWORD_DEFAULT), 'u' => $username]);
     }
 
     public static function findUser(PDO $db, string $username): ?array

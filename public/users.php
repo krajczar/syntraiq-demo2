@@ -9,6 +9,8 @@ $notice = null;
 $roles = Auth::ROLES;
 $languages = I18n::availableLanguages(APP_ROOT . '/lang');
 $editId = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+$me = $_SESSION['user']['username'] ?? '';
+$isSuper = Auth::isSuperadmin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
@@ -25,6 +27,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = in_array($_POST['role'] ?? '', $roles, true) ? $_POST['role'] : 'operator';
     $language = in_array($_POST['language'] ?? '', $languages, true) ? $_POST['language'] : 'hu';
     $password = (string)($_POST['password'] ?? '');
+    // Szuperadmin (jenci): más nem hozhatja létre, nem nevezheti át rá
+    // senkit, és a meglévő szuperadmin fiókot csak ő maga módosíthatja,
+    // felhasználónév és szerepkör változtatása nélkül.
+    $target = null;
+    if ($editId > 0) {
+        $stmt = $db->prepare('SELECT username, role FROM users WHERE id = :id');
+        $stmt->execute(['id' => $editId]);
+        $target = $stmt->fetch() ?: null;
+    }
+    if ($target && $target['role'] === 'superadmin') {
+        if (!$isSuper || $target['username'] !== $me) {
+            $errors[] = t('common.lifecycle.protected_superadmin');
+        } else {
+            $username = $target['username'];
+            $role = 'superadmin';
+        }
+    } elseif (strtolower($username) === 'jenci') {
+        $errors[] = t('users.error.reserved_username');
+    }
     if ($username === '') {
         $errors[] = t('users.error.username');
     }
@@ -65,6 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $showInactive = !empty($_GET['show_inactive']);
 $allUsers = Data::users($db, true);
+// A szuperadmin fiók csak saját magának látszik a listában.
+$allUsers = array_values(array_filter($allUsers,
+    fn($u) => $u['role'] !== 'superadmin' || $u['username'] === $me));
 $users = array_values(array_filter($allUsers, fn($u) => $showInactive || (int)$u['active']));
 $edit = null;
 foreach ($allUsers as $u) {
@@ -90,13 +114,16 @@ View::header('users.title', 'users');
     <?= csrf_field() ?>
     <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
     <label><?= t('users.field.username') ?>
-      <input type="text" name="username" value="<?= e($edit['username'] ?? '') ?>" required>
+      <input type="text" name="username" value="<?= e($edit['username'] ?? '') ?>" required<?= ($edit['role'] ?? '') === 'superadmin' ? ' readonly' : '' ?>>
     </label>
     <label><?= t('users.field.name') ?>
       <input type="text" name="display_name" value="<?= e($edit['display_name'] ?? '') ?>" required>
     </label>
     <label><?= t('users.field.role') ?>
       <select name="role">
+        <?php if (($edit['role'] ?? '') === 'superadmin'): ?>
+        <option value="superadmin" selected><?= t('common.role.superadmin') ?></option>
+        <?php endif; ?>
         <?php foreach ($roles as $r): ?>
         <option value="<?= e($r) ?>"<?= ($edit['role'] ?? 'operator') === $r ? ' selected' : '' ?>><?= t('common.role.' . $r) ?></option>
         <?php endforeach; ?>
@@ -147,7 +174,7 @@ View::header('users.title', 'users');
         <td><?= t('users.language.' . $u['language']) ?></td>
         <?php if (Auth::canWrite('users')): ?><td>
           <?php if ((int)$u['active']): ?><a class="btn ghost" href="/users.php?id=<?= (int)$u['id'] ?>"><?= t('users.action.edit') ?></a><?php endif; ?>
-          <?= View::lifecycleForm('/users.php', (int)$u['id'], (bool)(int)$u['active'], 0, $u['username'], true) ?>
+          <?php if ($u['role'] !== 'superadmin'): ?><?= View::lifecycleForm('/users.php', (int)$u['id'], (bool)(int)$u['active'], 0, $u['username'], true) ?><?php endif; ?>
         </td><?php endif; ?>
       </tr>
       <?php endforeach; ?>

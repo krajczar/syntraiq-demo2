@@ -1,0 +1,487 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/src/bootstrap.php';
+requireLogin();
+Auth::requirePage('automotive');
+
+$errors = [];
+$notice = null;
+$lotStatuses = ['approved', 'quarantine', 'rejected', 'consumed'];
+$finishedStatuses = ['in_stock', 'shipped', 'quarantine', 'scrapped'];
+$ppapStatuses = ['in_progress', 'submitted', 'approved', 'conditional', 'rejected'];
+$steps = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'];
+$num = fn(string $key): float => (float)str_replace(',', '.', (string)($_POST[$key] ?? '0'));
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
+    Auth::requireWrite('automotive');
+    $action = (string)($_POST['action'] ?? '');
+    try {
+        if ($action === 'material_lot') {
+            $code = trim((string)($_POST['code'] ?? ''));
+            if ($code === '') {
+                $errors[] = t('automotive.error.code');
+            } else {
+                Industry::createMaterialLot($db, $code,
+                    (int)($_POST['item_id'] ?? 0) ?: null,
+                    (int)($_POST['partner_id'] ?? 0) ?: null,
+                    $num('qty'), (string)($_POST['received_date'] ?? date('Y-m-d')),
+                    (string)($_POST['expiry_date'] ?? '') ?: null,
+                    in_array($_POST['status'] ?? '', $lotStatuses, true) ? $_POST['status'] : 'approved');
+                $notice = t('automotive.saved', ['code' => $code]);
+            }
+        } elseif ($action === 'finished_lot') {
+            $code = trim((string)($_POST['code'] ?? ''));
+            if ($code === '') {
+                $errors[] = t('automotive.error.code');
+            } else {
+                Industry::createFinishedLot($db, $code,
+                    (int)($_POST['product_id'] ?? 0) ?: null,
+                    (int)($_POST['order_id'] ?? 0) ?: null,
+                    (int)($_POST['partner_id'] ?? 0) ?: null,
+                    (int)($_POST['qty'] ?? 0),
+                    in_array($_POST['status'] ?? '', $finishedStatuses, true) ? $_POST['status'] : 'in_stock',
+                    (int)($_POST['material_lot_id'] ?? 0) ?: null, $num('material_qty'));
+                $notice = t('automotive.saved', ['code' => $code]);
+            }
+        } elseif ($action === 'ppap') {
+            Industry::createPpap($db, (int)($_POST['product_id'] ?? 0) ?: null,
+                (int)($_POST['partner_id'] ?? 0) ?: null,
+                max(1, min(5, (int)($_POST['level'] ?? 3))),
+                max(1, min(5, (int)($_POST['apqp_phase'] ?? 4))),
+                in_array($_POST['status'] ?? '', $ppapStatuses, true) ? $_POST['status'] : 'in_progress',
+                (string)($_POST['due_date'] ?? '') ?: null, (int)($_POST['elements_done'] ?? 0));
+            $notice = t('automotive.ppap.saved');
+        } elseif ($action === 'ppap_status') {
+            Industry::updatePpapStatus($db, (int)($_POST['id'] ?? 0),
+                in_array($_POST['status'] ?? '', $ppapStatuses, true) ? $_POST['status'] : 'in_progress',
+                (int)($_POST['elements_done'] ?? 0));
+            $notice = t('automotive.ppap.saved');
+        } elseif ($action === 'pfmea') {
+            $mode = trim((string)($_POST['failure_mode'] ?? ''));
+            if ($mode === '') {
+                $errors[] = t('automotive.error.title');
+            } else {
+                Industry::createPfmea($db, (int)($_POST['product_id'] ?? 0) ?: null,
+                    trim((string)($_POST['process_step'] ?? '')), $mode,
+                    (int)($_POST['severity'] ?? 5), (int)($_POST['occurrence'] ?? 5),
+                    (int)($_POST['detection'] ?? 5),
+                    trim((string)($_POST['pfmea_action'] ?? '')),
+                    trim((string)($_POST['owner'] ?? '')));
+                $notice = t('automotive.pfmea.saved');
+            }
+        } elseif ($action === 'control_plan') {
+            $char = trim((string)($_POST['characteristic'] ?? ''));
+            if ($char === '') {
+                $errors[] = t('automotive.error.title');
+            } else {
+                Industry::createControlPlanItem($db, (int)($_POST['product_id'] ?? 0) ?: null, $char,
+                    trim((string)($_POST['spec'] ?? '')), trim((string)($_POST['method'] ?? '')),
+                    trim((string)($_POST['frequency'] ?? '')), trim((string)($_POST['reaction_plan'] ?? '')),
+                    !empty($_POST['special_char']));
+                $notice = t('automotive.control.saved');
+            }
+        } elseif ($action === 'msa') {
+            $gauge = trim((string)($_POST['gauge_name'] ?? ''));
+            if ($gauge === '') {
+                $errors[] = t('automotive.error.title');
+            } else {
+                $result = Industry::createMsa($db, $gauge,
+                    trim((string)($_POST['characteristic'] ?? '')),
+                    in_array($_POST['study_type'] ?? '', ['grr', 'bias', 'linearity', 'stability', 'attribute'], true)
+                        ? $_POST['study_type'] : 'grr',
+                    $num('grr_percent'), (int)($_POST['ndc'] ?? 0),
+                    (string)($_POST['due_date'] ?? '') ?: null);
+                $notice = t('automotive.msa.saved', ['result' => t('automotive.msa.result.' . $result)]);
+            }
+        } elseif ($action === 'claim') {
+            $title = trim((string)($_POST['title'] ?? ''));
+            if ($title === '') {
+                $errors[] = t('automotive.error.title');
+            } else {
+                $code = Industry::createClaim($db, (int)($_POST['partner_id'] ?? 0) ?: null,
+                    (int)($_POST['product_id'] ?? 0) ?: null, $title,
+                    trim((string)($_POST['owner'] ?? '')),
+                    (string)($_POST['due_date'] ?? '') ?: null);
+                $notice = t('automotive.saved', ['code' => $code]);
+            }
+        } elseif ($action === 'claim_step') {
+            Industry::updateClaimStep($db, (int)($_POST['id'] ?? 0),
+                in_array($_POST['step'] ?? '', $steps, true) ? $_POST['step'] : 'D0');
+            $notice = t('automotive.claim.saved');
+        }
+    } catch (PDOException) {
+        $errors[] = t('automotive.error.duplicate');
+    }
+}
+
+$materialLots = Industry::materialLots($db);
+$finishedLots = Industry::finishedLots($db);
+$ppaps = Industry::ppapPackages($db);
+$pfmeas = Industry::pfmeaItems($db);
+$controlPlan = Industry::controlPlanItems($db);
+$msas = Industry::msaStudies($db);
+$claims = Industry::claims8d($db);
+$products = Data::products($db);
+$partners = Data::partners($db);
+$items = Data::itemsWithStock($db);
+$orders = Data::orders($db);
+$traceQuery = trim((string)($_GET['trace'] ?? ''));
+$trace = $traceQuery !== '' ? Industry::traceLot($db, $traceQuery) : [];
+$openClaims = count(array_filter($claims, fn($c) => $c['status'] !== 'closed'));
+$highAp = count(array_filter($pfmeas, fn($p) => Industry::actionPriority(
+    (int)$p['severity'], (int)$p['occurrence'], (int)$p['detection']) === 'high'));
+$quarantine = count(array_filter($materialLots, fn($l) => $l['status'] === 'quarantine'))
+    + count(array_filter($finishedLots, fn($l) => $l['status'] === 'quarantine'));
+$canWrite = Auth::canWrite('automotive');
+
+View::header('automotive.title', 'automotive');
+?>
+<?php if ($notice): ?><p class="notice success" data-toast="<?= e($notice) ?>"><?= e($notice) ?></p><?php endif; ?>
+<?php foreach ($errors as $error): ?><p class="notice error"><?= e($error) ?></p><?php endforeach; ?>
+<p class="muted"><?= t('automotive.intro') ?></p>
+
+<section class="kpi-grid">
+  <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.material_lots') ?></span>
+    <span class="kpi-value"><?= $fmt->number(count($materialLots)) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.finished_lots') ?></span>
+    <span class="kpi-value"><?= $fmt->number(count($finishedLots)) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.open_8d') ?></span>
+    <span class="kpi-value"><?= $fmt->number($openClaims) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.high_ap') ?></span>
+    <span class="kpi-value"><?= $fmt->number($highAp) ?></span></article>
+  <article class="card kpi"><span class="kpi-label"><?= t('automotive.kpi.quarantine') ?></span>
+    <span class="kpi-value"><?= $fmt->number($quarantine) ?></span></article>
+</section>
+
+<section class="card">
+  <h2><?= t('automotive.trace.title') ?></h2>
+  <p class="muted"><?= t('automotive.trace.help') ?></p>
+  <form method="get" class="toolbar" role="search">
+    <input type="search" name="trace" value="<?= e($traceQuery) ?>"
+           placeholder="<?= t('automotive.trace.placeholder') ?>" aria-label="<?= t('automotive.trace.title') ?>">
+    <button class="btn primary" type="submit"><?= t('common.action.search') ?></button>
+  </form>
+  <?php if ($traceQuery !== ''): ?>
+    <?php if (!$trace): ?><p class="muted"><?= t('automotive.trace.empty') ?></p>
+    <?php else: ?>
+    <table>
+      <thead><tr><th><?= t('automotive.col.finished_lot') ?></th><th><?= t('automotive.col.product') ?></th>
+      <th><?= t('automotive.col.material_lot') ?></th><th class="num"><?= t('automotive.col.material_qty') ?></th>
+      <th><?= t('automotive.col.customer') ?></th><th><?= t('automotive.col.label') ?></th>
+      <th><?= t('automotive.col.status') ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($trace as $row): ?>
+      <tr><td><strong><?= e($row['finished_code']) ?></strong></td><td><?= e($row['product_name'] ?? '—') ?></td>
+      <td><?= e($row['material_code']) ?></td><td class="num"><?= $fmt->number((float)$row['material_qty'], 1) ?></td>
+      <td><?= e($row['partner_name'] ?? '—') ?></td><td><?= e($row['label_code']) ?></td>
+      <td><?= t('automotive.status.' . $row['status']) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+    <?php endif; ?>
+  <?php endif; ?>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('automotive.material.title') ?></h2>
+  <p class="muted"><?= t('automotive.material.fifo_help') ?></p>
+  <table>
+    <thead><tr><th><?= t('automotive.col.lot') ?></th><th><?= t('automotive.col.item') ?></th>
+    <th><?= t('automotive.col.supplier') ?></th><th class="num"><?= t('automotive.col.qty') ?></th>
+    <th><?= t('automotive.col.received') ?></th><th><?= t('automotive.col.expiry') ?></th>
+    <th><?= t('automotive.col.status') ?></th></tr></thead>
+    <tbody>
+    <?php $fifoSeen = [];
+    foreach ($materialLots as $lot):
+        $isFifo = $lot['status'] === 'approved' && !isset($fifoSeen[$lot['item_id']]);
+        if ($lot['status'] === 'approved') { $fifoSeen[$lot['item_id']] = true; } ?>
+    <tr><td><strong><?= e($lot['code']) ?></strong><?= $isFifo ? ' <span class="badge st-done">FIFO</span>' : '' ?></td>
+    <td><?= e($lot['item_name'] ?? '—') ?></td><td><?= e($lot['partner_name'] ?? '—') ?></td>
+    <td class="num"><?= $fmt->number((float)$lot['qty'], 0) ?></td>
+    <td><?= $fmt->date($lot['received_date']) ?></td><td><?= $fmt->date($lot['expiry_date']) ?></td>
+    <td><?= t('automotive.status.' . $lot['status']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('automotive.finished.title') ?></h2>
+  <table>
+    <thead><tr><th><?= t('automotive.col.finished_lot') ?></th><th><?= t('automotive.col.product') ?></th>
+    <th><?= t('automotive.col.order') ?></th><th><?= t('automotive.col.customer') ?></th>
+    <th class="num"><?= t('automotive.col.qty') ?></th><th><?= t('automotive.col.label') ?></th>
+    <th><?= t('automotive.col.asn') ?></th><th><?= t('automotive.col.status') ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($finishedLots as $lot): ?>
+    <tr><td><strong><?= e($lot['code']) ?></strong></td><td><?= e($lot['product_name'] ?? '—') ?></td>
+    <td><?= e($lot['order_code'] ?? '—') ?></td><td><?= e($lot['partner_name'] ?? '—') ?></td>
+    <td class="num"><?= $fmt->number((int)$lot['qty']) ?></td><td><?= e($lot['label_code']) ?></td>
+    <td><?= t('automotive.asn.' . $lot['asn_status']) ?></td>
+    <td><?= t('automotive.status.' . $lot['status']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('automotive.ppap.title') ?></h2>
+  <table>
+    <thead><tr><th><?= t('automotive.col.product') ?></th><th><?= t('automotive.col.customer') ?></th>
+    <th><?= t('automotive.col.level') ?></th><th><?= t('automotive.col.apqp_phase') ?></th>
+    <th><?= t('automotive.col.elements') ?></th><th><?= t('automotive.col.due') ?></th>
+    <th><?= t('automotive.col.status') ?></th><?php if ($canWrite): ?><th><?= t('automotive.col.actions') ?></th><?php endif; ?></tr></thead>
+    <tbody>
+    <?php foreach ($ppaps as $pp): ?>
+    <tr><td><?= e($pp['product_name'] ?? '—') ?> <small class="muted">(<?= e($pp['product_code'] ?? '') ?>)</small></td>
+    <td><?= e($pp['partner_name'] ?? '—') ?></td><td><?= (int)$pp['level'] ?></td>
+    <td><?= t('automotive.apqp.phase.' . (int)$pp['apqp_phase']) ?></td>
+    <td><span class="progress"><span style="width:<?= (int)round($pp['elements_done'] / 18 * 100) ?>%"></span></span>
+        <?= (int)$pp['elements_done'] ?>/18</td>
+    <td><?= $fmt->date($pp['due_date']) ?></td><td><?= t('automotive.ppap.status.' . $pp['status']) ?></td>
+    <?php if ($canWrite): ?><td>
+      <form method="post" class="inline-form" novalidate><?= csrf_field() ?>
+        <input type="hidden" name="action" value="ppap_status">
+        <input type="hidden" name="id" value="<?= (int)$pp['id'] ?>">
+        <select name="status" aria-label="<?= t('automotive.col.status') ?>">
+          <?php foreach ($ppapStatuses as $st): ?>
+          <option value="<?= e($st) ?>"<?= $pp['status'] === $st ? ' selected' : '' ?>><?= t('automotive.ppap.status.' . $st) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <input type="number" name="elements_done" min="0" max="18" value="<?= (int)$pp['elements_done'] ?>"
+               aria-label="<?= t('automotive.col.elements') ?>" style="width:5rem">
+        <button class="btn ghost" type="submit"><?= t('common.action.save') ?></button>
+      </form></td><?php endif; ?></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('automotive.pfmea.title') ?></h2>
+  <table>
+    <thead><tr><th><?= t('automotive.col.product') ?></th><th><?= t('automotive.col.step') ?></th>
+    <th><?= t('automotive.col.failure_mode') ?></th><th>S/O/D</th><th class="num">RPN</th>
+    <th><?= t('automotive.col.ap') ?></th><th><?= t('automotive.col.action') ?></th>
+    <th><?= t('automotive.col.owner') ?></th></tr></thead>
+    <tbody>
+    <?php foreach ($pfmeas as $pf):
+        $ap = Industry::actionPriority((int)$pf['severity'], (int)$pf['occurrence'], (int)$pf['detection']); ?>
+    <tr><td><?= e($pf['product_name'] ?? '—') ?></td><td><?= e($pf['process_step']) ?></td>
+    <td><?= e($pf['failure_mode']) ?></td>
+    <td><?= (int)$pf['severity'] ?>/<?= (int)$pf['occurrence'] ?>/<?= (int)$pf['detection'] ?></td>
+    <td class="num"><?= $fmt->number((int)$pf['rpn']) ?></td>
+    <td><span class="badge <?= $ap === 'high' ? 'st-maintenance' : ($ap === 'medium' ? 'st-setup' : 'st-done') ?>">
+        <?= t('automotive.ap.' . $ap) ?></span></td>
+    <td><?= e($pf['action']) ?></td><td><?= e($pf['owner']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<section class="grid-2">
+  <article class="card table-card">
+    <h2><?= t('automotive.control.title') ?></h2>
+    <table>
+      <thead><tr><th><?= t('automotive.col.characteristic') ?></th><th><?= t('automotive.col.spec') ?></th>
+      <th><?= t('automotive.col.method') ?></th><th><?= t('automotive.col.frequency') ?></th>
+      <th><?= t('automotive.col.reaction') ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($controlPlan as $cp): ?>
+      <tr><td><?= e($cp['characteristic']) ?><?= (int)$cp['special_char']
+          ? ' <span class="badge st-maintenance">' . t('automotive.control.special') . '</span>' : '' ?>
+          <br><small class="muted"><?= e($cp['product_name'] ?? '') ?></small></td>
+      <td><?= e($cp['spec']) ?></td><td><?= e($cp['method']) ?></td>
+      <td><?= e($cp['frequency']) ?></td><td><?= e($cp['reaction_plan']) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="card table-card">
+    <h2><?= t('automotive.msa.title') ?></h2>
+    <table>
+      <thead><tr><th><?= t('automotive.col.gauge') ?></th><th><?= t('automotive.col.characteristic') ?></th>
+      <th><?= t('automotive.col.study_type') ?></th><th class="num">%GRR</th><th class="num">ndc</th>
+      <th><?= t('automotive.col.result') ?></th><th><?= t('automotive.col.due') ?></th></tr></thead>
+      <tbody>
+      <?php foreach ($msas as $msa): ?>
+      <tr><td><?= e($msa['gauge_name']) ?></td><td><?= e($msa['characteristic']) ?></td>
+      <td><?= t('automotive.msa.type.' . $msa['study_type']) ?></td>
+      <td class="num"><?= $fmt->number((float)$msa['grr_percent'], 1) ?>%</td>
+      <td class="num"><?= (int)$msa['ndc'] ?></td>
+      <td><?= t('automotive.msa.result.' . $msa['result']) ?></td>
+      <td><?= $fmt->date($msa['due_date']) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </article>
+</section>
+
+<section class="card table-card">
+  <h2><?= t('automotive.claim.title') ?></h2>
+  <table>
+    <thead><tr><th><?= t('automotive.col.code') ?></th><th><?= t('automotive.col.title') ?></th>
+    <th><?= t('automotive.col.customer') ?></th><th><?= t('automotive.col.product') ?></th>
+    <th><?= t('automotive.col.step8d') ?></th><th><?= t('automotive.col.owner') ?></th>
+    <th><?= t('automotive.col.due') ?></th><th><?= t('automotive.col.status') ?></th>
+    <?php if ($canWrite): ?><th><?= t('automotive.col.actions') ?></th><?php endif; ?></tr></thead>
+    <tbody>
+    <?php foreach ($claims as $claim): ?>
+    <tr><td><strong><?= e($claim['code']) ?></strong></td><td><?= e($claim['title']) ?></td>
+    <td><?= e($claim['partner_name'] ?? '—') ?></td><td><?= e($claim['product_name'] ?? '—') ?></td>
+    <td><strong><?= e($claim['step']) ?></strong> <?= t('automotive.step8d.' . $claim['step']) ?></td>
+    <td><?= e($claim['owner']) ?></td><td><?= $fmt->date($claim['due_date']) ?></td>
+    <td><?= View::statusBadge($claim['status']) ?></td>
+    <?php if ($canWrite): ?><td>
+      <form method="post" class="inline-form" novalidate><?= csrf_field() ?>
+        <input type="hidden" name="action" value="claim_step">
+        <input type="hidden" name="id" value="<?= (int)$claim['id'] ?>">
+        <select name="step" aria-label="<?= t('automotive.col.step8d') ?>">
+          <?php foreach ($steps as $step): ?>
+          <option value="<?= e($step) ?>"<?= $claim['step'] === $step ? ' selected' : '' ?>><?= e($step) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <button class="btn ghost" type="submit"><?= t('common.action.save') ?></button>
+      </form></td><?php endif; ?></tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<?php if ($canWrite): ?>
+<section class="card">
+  <h2><?= t('automotive.new.title') ?></h2>
+  <details><summary><?= t('automotive.material.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="material_lot">
+      <label><?= t('automotive.col.lot') ?><input type="text" name="code" required></label>
+      <label><?= t('automotive.col.item') ?><select name="item_id">
+        <?php foreach ($items as $item): ?><option value="<?= (int)$item['id'] ?>"><?= e($item['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.supplier') ?><select name="partner_id">
+        <?php foreach ($partners as $partner): ?><option value="<?= (int)$partner['id'] ?>"><?= e($partner['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.qty') ?><input type="number" name="qty" step="0.01" min="0" value="0"></label>
+      <label><?= t('automotive.col.received') ?><input type="date" name="received_date" value="<?= date('Y-m-d') ?>"></label>
+      <label><?= t('automotive.col.expiry') ?><input type="date" name="expiry_date"></label>
+      <label><?= t('automotive.col.status') ?><select name="status">
+        <?php foreach ($lotStatuses as $st): ?><option value="<?= e($st) ?>"><?= t('automotive.status.' . $st) ?></option><?php endforeach; ?>
+      </select></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.finished.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="finished_lot">
+      <label><?= t('automotive.col.finished_lot') ?><input type="text" name="code" required></label>
+      <label><?= t('automotive.col.product') ?><select name="product_id">
+        <?php foreach ($products as $product): ?><option value="<?= (int)$product['id'] ?>"><?= e($product['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.order') ?><select name="order_id">
+        <option value="0">—</option>
+        <?php foreach ($orders as $order): ?><option value="<?= (int)$order['id'] ?>"><?= e($order['code']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.customer') ?><select name="partner_id">
+        <?php foreach ($partners as $partner): ?><option value="<?= (int)$partner['id'] ?>"><?= e($partner['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.qty') ?><input type="number" name="qty" min="0" value="0"></label>
+      <label><?= t('automotive.col.material_lot') ?><select name="material_lot_id">
+        <option value="0">—</option>
+        <?php foreach ($materialLots as $lot): ?><option value="<?= (int)$lot['id'] ?>"><?= e($lot['code']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.material_qty') ?><input type="number" name="material_qty" step="0.01" min="0" value="0"></label>
+      <label><?= t('automotive.col.status') ?><select name="status">
+        <?php foreach ($finishedStatuses as $st): ?><option value="<?= e($st) ?>"><?= t('automotive.status.' . $st) ?></option><?php endforeach; ?>
+      </select></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.ppap.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="ppap">
+      <label><?= t('automotive.col.product') ?><select name="product_id">
+        <?php foreach ($products as $product): ?><option value="<?= (int)$product['id'] ?>"><?= e($product['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.customer') ?><select name="partner_id">
+        <?php foreach ($partners as $partner): ?><option value="<?= (int)$partner['id'] ?>"><?= e($partner['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.level') ?><input type="number" name="level" min="1" max="5" value="3"></label>
+      <label><?= t('automotive.col.apqp_phase') ?><select name="apqp_phase">
+        <?php for ($phase = 1; $phase <= 5; $phase++): ?>
+        <option value="<?= $phase ?>"<?= $phase === 4 ? ' selected' : '' ?>><?= t('automotive.apqp.phase.' . $phase) ?></option>
+        <?php endfor; ?>
+      </select></label>
+      <label><?= t('automotive.col.elements') ?><input type="number" name="elements_done" min="0" max="18" value="0"></label>
+      <label><?= t('automotive.col.due') ?><input type="date" name="due_date"></label>
+      <label><?= t('automotive.col.status') ?><select name="status">
+        <?php foreach ($ppapStatuses as $st): ?><option value="<?= e($st) ?>"><?= t('automotive.ppap.status.' . $st) ?></option><?php endforeach; ?>
+      </select></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.pfmea.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="pfmea">
+      <label><?= t('automotive.col.product') ?><select name="product_id">
+        <?php foreach ($products as $product): ?><option value="<?= (int)$product['id'] ?>"><?= e($product['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.step') ?><input type="text" name="process_step"></label>
+      <label><?= t('automotive.col.failure_mode') ?><input type="text" name="failure_mode" required></label>
+      <label>S<input type="number" name="severity" min="1" max="10" value="5"></label>
+      <label>O<input type="number" name="occurrence" min="1" max="10" value="5"></label>
+      <label>D<input type="number" name="detection" min="1" max="10" value="5"></label>
+      <label><?= t('automotive.col.action') ?><input type="text" name="pfmea_action"></label>
+      <label><?= t('automotive.col.owner') ?><input type="text" name="owner"></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.control.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="control_plan">
+      <label><?= t('automotive.col.product') ?><select name="product_id">
+        <?php foreach ($products as $product): ?><option value="<?= (int)$product['id'] ?>"><?= e($product['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.characteristic') ?><input type="text" name="characteristic" required></label>
+      <label><?= t('automotive.col.spec') ?><input type="text" name="spec"></label>
+      <label><?= t('automotive.col.method') ?><input type="text" name="method"></label>
+      <label><?= t('automotive.col.frequency') ?><input type="text" name="frequency"></label>
+      <label><?= t('automotive.col.reaction') ?><input type="text" name="reaction_plan"></label>
+      <label class="check"><input type="checkbox" name="special_char" value="1"> <?= t('automotive.control.special') ?></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.msa.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="msa">
+      <label><?= t('automotive.col.gauge') ?><input type="text" name="gauge_name" required></label>
+      <label><?= t('automotive.col.characteristic') ?><input type="text" name="characteristic"></label>
+      <label><?= t('automotive.col.study_type') ?><select name="study_type">
+        <?php foreach (['grr', 'bias', 'linearity', 'stability', 'attribute'] as $type): ?>
+        <option value="<?= e($type) ?>"><?= t('automotive.msa.type.' . $type) ?></option><?php endforeach; ?>
+      </select></label>
+      <label>%GRR<input type="number" name="grr_percent" step="0.1" min="0" value="0"></label>
+      <label>ndc<input type="number" name="ndc" min="0" value="0"></label>
+      <label><?= t('automotive.col.due') ?><input type="date" name="due_date"></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+  <details><summary><?= t('automotive.claim.new') ?></summary>
+    <form method="post" class="form-grid" novalidate><?= csrf_field() ?>
+      <input type="hidden" name="action" value="claim">
+      <label><?= t('automotive.col.title') ?><input type="text" name="title" required></label>
+      <label><?= t('automotive.col.customer') ?><select name="partner_id">
+        <?php foreach ($partners as $partner): ?><option value="<?= (int)$partner['id'] ?>"><?= e($partner['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.product') ?><select name="product_id">
+        <?php foreach ($products as $product): ?><option value="<?= (int)$product['id'] ?>"><?= e($product['name']) ?></option><?php endforeach; ?>
+      </select></label>
+      <label><?= t('automotive.col.owner') ?><input type="text" name="owner"></label>
+      <label><?= t('automotive.col.due') ?><input type="date" name="due_date"></label>
+      <div class="form-actions"><button class="btn primary" type="submit"><?= t('common.action.save') ?></button></div>
+    </form>
+  </details>
+</section>
+<?php endif; ?>
+<?php View::footer(); ?>

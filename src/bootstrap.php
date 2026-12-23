@@ -8,6 +8,7 @@ require APP_ROOT . '/src/Format.php';
 require APP_ROOT . '/src/Data.php';
 require APP_ROOT . '/src/View.php';
 require APP_ROOT . '/src/Auth.php';
+require APP_ROOT . '/src/Industry.php';
 
 $configFile = APP_ROOT . '/config.php';
 $config = is_file($configFile) ? require $configFile : require APP_ROOT . '/config.example.php';
@@ -106,12 +107,21 @@ function requireLogin(): array
     }
     // Közben inaktivált felhasználó munkamenete is érvényét veszti.
     global $db;
-    $stmt = $db->prepare('SELECT active FROM users WHERE username = :u');
+    $stmt = $db->prepare('SELECT active, must_change_password FROM users WHERE username = :u');
     $stmt->execute(['u' => $_SESSION['user']['username'] ?? '']);
-    if (!(int)$stmt->fetchColumn()) {
+    $row = $stmt->fetch();
+    if (!$row || !(int)$row['active']) {
         $_SESSION = [];
         session_destroy();
         header('Location: /login.php');
+        exit;
+    }
+    // Kötelező jelszócsere (pl. jenci első belépése): csak a csereoldal
+    // és a kilépés érhető el, minden más oda irányít.
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ((int)($row['must_change_password'] ?? 0)
+        && !in_array($script, ['change-password.php', 'logout.php'], true)) {
+        header('Location: /change-password.php');
         exit;
     }
     return $_SESSION['user'];
@@ -137,6 +147,12 @@ function lifecycle_action(PDO $db, string $entity, string $page): ?array
             : ['notice' => t('common.lifecycle.reactivated', ['name' => $label]), 'error' => null];
     }
     if ($entity === 'users') {
+        $stmt = $db->prepare('SELECT username, role FROM users WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $target = $stmt->fetch();
+        if ($target && $target['role'] === 'superadmin') {
+            return ['notice' => null, 'error' => t('common.lifecycle.protected_superadmin')];
+        }
         $stmt = $db->prepare('SELECT username FROM users WHERE id = :id');
         $stmt->execute(['id' => $id]);
         if ($stmt->fetchColumn() === ($_SESSION['user']['username'] ?? '')) {
@@ -149,6 +165,7 @@ function lifecycle_action(PDO $db, string $entity, string $page): ?array
         'deactivated' => ['notice' => t('common.lifecycle.deactivated', ['name' => $result['label']]), 'error' => null],
         'already_inactive' => ['notice' => null, 'error' => t('common.lifecycle.already_inactive', ['name' => $result['label']])],
         'protected_demo' => ['notice' => null, 'error' => t('common.lifecycle.protected_demo')],
+        'protected_superadmin' => ['notice' => null, 'error' => t('common.lifecycle.protected_superadmin')],
         'protected_last_admin' => ['notice' => null, 'error' => t('common.lifecycle.protected_last_admin')],
         default => ['notice' => null, 'error' => t('common.lifecycle.not_found')],
     };

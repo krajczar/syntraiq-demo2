@@ -147,6 +147,8 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 | Gyártótér | Í | Í | O | O | O | O |
 | Rendelések | Í | Í | O | — | O | O |
 | Minőség | Í | O | Í | — | O | O |
+| Autóipar | Í | Í | Í | — | O | O |
+| Tisztatér | Í | Í | Í | Í | O | O |
 | Beállítási segéd | O | O | O | O | O | O |
 | Andon tábla | Í | Í | Í | Í | O | O |
 | Karbantartás | Í | O | — | Í | O | O |
@@ -158,6 +160,49 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 
 A Gépek oldalon az admin írási joga a gépi API-token
 generálására/rotálására vonatkozik, a lista egyébként csak olvasható.
+
+## Szuperadmin (jenci, 2026-12-23)
+
+A `jenci` felhasználó szuperadmin: minden oldalhoz olvasási és írási
+joga van, a szerepköri mátrix fölött áll. Nem törölhető, nem
+inaktiválható, nem fokozható le, és más felhasználó (admin sem)
+nem módosíthatja; a felhasználólistában csak saját magának látszik,
+a belépőoldalon nem szerepel. Létrehozás:
+`php tools/create-superadmin.php` (idempotens, meglévő fiókot nem
+módosít). A kezdeti jelszó erős véletlen, kizárólag a szerveren,
+root által olvasható fájlban van (`/root/jenci-initial-password.txt`,
+600); első belépéskor kötelező a jelszócsere
+(`must_change_password`, migráció: `php tools/migrate-superadmin.php`),
+csere után a kezdeti jelszó fájlja törlendő. A `jenci` felhasználónév
+fenntartott: felületről nem hozható létre és senki nem nevezhető át rá.
+
+## Autóipar és tisztatér (2026-12-23)
+
+Az 1.0 MES autóipari/tisztateres moduljai és szabványkövetelmények
+(IATF 16949, AIAG core tools, ISO 14644) alapján, demó szinten.
+Migráció és mintaadat: `php tools/migrate-industry.php` (idempotens,
+mintaadat csak üres táblába; a seed is hívja).
+
+- **Autóipar** (`/automotive.php`): alapanyag- és késztermék-sarzsok
+  genealógiával, előre/hátra nyomonkövetési és visszahívási keresés,
+  FIFO-jelölés cikkenként, VDA címkekód és ASN (DESADV) állapot,
+  zárolt sarzsok. APQP fázis + PPAP csomag 18 elemmel és állapottal.
+  PFMEA S/O/D pontozással, RPN-nel és AIAG–VDA Action Priority
+  besorolással. Control plan különleges jellemző jelöléssel,
+  reakciótervvel. MSA tanulmányok %GRR alapján számolt eredménnyel
+  (<10% elfogadható, 10–30% feltételes, >30% nem). 8D reklamáció
+  D0–D8 lépésekkel. Írás: admin/minőségügy/operátor, CSRF-védelemmel.
+- **Tisztatér** (`/cleanroom.php`): ISO 5–9 osztályú terek
+  részecskehatárral (ISO 14644-1, ≥0,5 µm), környezeti mérések
+  (részecske, hőmérséklet, páratartalom, nyomáskülönbség) automatikus
+  ok/alert/action értékeléssel — action túllépésnél figyelmeztetés az
+  érintett sarzsok zárolására. Belépési napló öltözködési renddel:
+  belépés csak a rend betartásával rögzíthető, kilépés külön zárható.
+  Írás: admin/minőségügy/operátor/karbantartás, CSRF-védelemmel.
+
+Megjegyzés: a funkciók IATF/VDA/ISO követelmények támogatására
+tervezettek, nem tanúsított megfelelőséget jelentenek; a
+vevőspecifikus követelmények (CSR) felülírhatják az alapértékeket.
 
 ## Törlés és inaktiválás
 

@@ -29,4 +29,5 @@ return [
     'users.language.en' => 'English',
     'users.language.de' => 'Deutsch',
     'users.language.ko' => '한국어',
+    'users.error.reserved_username' => 'Ez a felhasználónév fenntartott.',
 ];

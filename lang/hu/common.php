@@ -108,4 +108,8 @@ return [
     'common.lifecycle.protected_self' => 'Saját magadat nem inaktiválhatod.',
     'common.lifecycle.machine_token_note' => 'A gép API-tokenje érvényét veszti, telemetriát és CSV-t ezután nem fogad.',
     'common.lifecycle.machine_reactivate_note' => 'A régi API-token nem áll vissza, újat kell generálni a géphez.',
+    'common.role.superadmin' => 'Szuperadminisztrátor',
+    'common.lifecycle.protected_superadmin' => 'A szuperadmin fiók nem törölhető, nem inaktiválható és más nem módosíthatja.',
+    'common.nav.automotive' => 'Autóipar',
+    'common.nav.cleanroom' => 'Tisztatér',
 ];

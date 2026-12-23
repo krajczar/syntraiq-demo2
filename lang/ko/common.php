@@ -108,4 +108,8 @@ return [
     'common.lifecycle.protected_self' => '자기 자신을 비활성화할 수 없습니다.',
     'common.lifecycle.machine_token_note' => '기계 API 토큰이 무효화되어 텔레메트리와 CSV 업로드가 거부됩니다.',
     'common.lifecycle.machine_reactivate_note' => '이전 API 토큰은 복원되지 않으므로 기계용 새 토큰을 생성하세요.',
+    'common.role.superadmin' => '최고 관리자',
+    'common.lifecycle.protected_superadmin' => '최고 관리자 계정은 삭제하거나 비활성화할 수 없으며 다른 사람이 수정할 수 없습니다.',
+    'common.nav.automotive' => '자동차',
+    'common.nav.cleanroom' => '클린룸',
 ];

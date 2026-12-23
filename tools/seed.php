@@ -22,6 +22,17 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$db['name']}` CHARACTER SET utf8mb4 
 $pdo->exec("USE `{$db['name']}`");
 
 $schema = [
+    'DROP TABLE IF EXISTS lot_genealogy',
+    'DROP TABLE IF EXISTS finished_lots',
+    'DROP TABLE IF EXISTS material_lots',
+    'DROP TABLE IF EXISTS ppap_packages',
+    'DROP TABLE IF EXISTS pfmea_items',
+    'DROP TABLE IF EXISTS control_plan_items',
+    'DROP TABLE IF EXISTS msa_studies',
+    'DROP TABLE IF EXISTS claims_8d',
+    'DROP TABLE IF EXISTS cleanroom_entries',
+    'DROP TABLE IF EXISTS cleanroom_readings',
+    'DROP TABLE IF EXISTS cleanrooms',
     'DROP TABLE IF EXISTS sales_orders',
     'DROP TABLE IF EXISTS purchase_orders',
     'DROP TABLE IF EXISTS stock_movements',
@@ -53,7 +64,8 @@ $schema = [
         role VARCHAR(30) NOT NULL,
         language VARCHAR(5) NOT NULL DEFAULT 'hu',
         password_hash VARCHAR(255) NOT NULL,
-        active TINYINT(1) NOT NULL DEFAULT 1
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        must_change_password TINYINT(1) NOT NULL DEFAULT 0
     ) ENGINE=InnoDB",
     "CREATE TABLE products (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -648,5 +660,8 @@ foreach ([
     $stmt->execute([$code, $partner, $product, $prodOrder, $qty, $delivered, $price, $status,
         $today->modify($due)->format('Y-m-d')]);
 }
+
+require APP_ROOT . '/tools/migrate-industry.php';
+industry_migrate($pdo);
 
 echo "Seed kész: felhasználók, termékek, rendelések, gépek, figyelmeztetések, OEE, selejt, ERP (partnerek, raktárak, cikkek, készlet, beszerzés, értékesítés).\n";

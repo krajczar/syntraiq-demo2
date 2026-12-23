@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
         // Kifejezett választás felülírja a felhasználó alapértelmezett nyelvét.
         $_SESSION['lang'] = $choice !== 'default' ? $choice : $userLang;
-        header('Location: /');
+        header('Location: ' . (!empty($user['must_change_password']) ? '/change-password.php' : '/'));
         exit;
     }
     $error = t('auth.login.error');
