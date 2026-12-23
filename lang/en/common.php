@@ -16,6 +16,7 @@ return [
     'common.nav.orders' => 'Orders',
     'common.nav.production' => 'Production floor',
     'common.nav.quality' => 'Quality',
+    'common.nav.setup' => 'Setup Assistant',
     'common.nav.maintenance' => 'Maintenance',
     'common.nav.reports' => 'Reports',
     'common.nav.settings' => 'Settings',

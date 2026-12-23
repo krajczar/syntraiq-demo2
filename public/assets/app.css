@@ -191,3 +191,11 @@ html[data-theme="dark"] .badge.st-both,html[data-theme="dark"] .badge.st-partial
 html[data-theme="dark"] .badge.st-received,html[data-theme="dark"] .badge.st-delivered{background:#123c29;color:#7fe0b2}
 html[data-theme="dark"] .badge.st-cancelled,html[data-theme="dark"] .badge.st-below_min{background:#471b1b;color:#ffb3b3}
 tr.below-min td{background:rgba(214,69,69,.06)}
+
+/* Beállítási segéd: nyomtatható beállítási lap */
+@media print{
+  .sidebar,.topbar,.footer,.no-print,.help,.toast{display:none!important}
+  .content{padding:0;max-width:none}
+  .card{border:none;box-shadow:none;padding:0}
+  body{background:#fff}
+}

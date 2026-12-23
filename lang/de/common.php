@@ -16,6 +16,7 @@ return [
     'common.nav.orders' => 'Aufträge',
     'common.nav.production' => 'Produktionsbereich',
     'common.nav.quality' => 'Qualität',
+    'common.nav.setup' => 'Einstellassistent',
     'common.nav.maintenance' => 'Instandhaltung',
     'common.nav.reports' => 'Berichte',
     'common.nav.settings' => 'Einstellungen',

@@ -16,6 +16,7 @@ return [
     'common.nav.orders' => 'Rendelések',
     'common.nav.production' => 'Gyártótér',
     'common.nav.quality' => 'Minőség',
+    'common.nav.setup' => 'Beállítási segéd',
     'common.nav.maintenance' => 'Karbantartás',
     'common.nav.reports' => 'Riportok',
     'common.nav.settings' => 'Beállítások',

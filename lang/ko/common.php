@@ -16,6 +16,7 @@ return [
     'common.nav.orders' => '생산 지시',
     'common.nav.production' => '생산 현장',
     'common.nav.quality' => '품질',
+    'common.nav.setup' => '설정 도우미',
     'common.nav.maintenance' => '보전',
     'common.nav.reports' => '보고서',
     'common.nav.settings' => '설정',

@@ -24,6 +24,7 @@ final class Auth
         'production'    => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'orders'        => ['admin', 'operator', 'quality', 'manager', 'viewer'],
         'quality'       => ['admin', 'operator', 'quality', 'manager', 'viewer'],
+        'setup'         => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'maintenance'   => ['admin', 'operator', 'maintenance', 'manager', 'viewer'],
         'reports'       => ['admin', 'quality', 'maintenance', 'manager', 'viewer'],
         'notifications' => ['admin', 'quality', 'maintenance', 'manager'],

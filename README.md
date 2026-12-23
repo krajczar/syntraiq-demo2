@@ -86,6 +86,26 @@ nyelvi kulcsból (`lang/<nyelv>/emails.php`), előnézettel az
 Értesítések oldalon. Valódi e-mail küldés nincs: a küldés demóban
 szimulált, és a `storage/logs/mail.log` fájlba naplózódik.
 
+## Beállítási segéd (2026-12-23)
+
+T1 első-lövés alapparaméter-számítás saját, dokumentált képletekkel
+(`src/SetupCalc.php`): adagolási út, párna, V/P átkapcsolás (95%),
+sebességprofil, hőmérsékletek, hűtési idő (egydimenziós hővezetés),
+záróerő-ellenőrzés és ablak-stabilitás. Hibatanácsadó 12 kanónikus
+hibakóddal (SHORTSHOT, FLASH, AIRTRAP stb.), honosított névvel és
+lépésenkénti javaslattal; magas záróerő-kihasználtság mellett súlyos
+sorja/levegőbezáródás esetén biztonságos eszkaláció (megállás és
+szerszám/gép ellenőrzési lista paraméterállítás helyett). A számítás
+menthető a böngésző helyi tárolójába (localStorage), JSON export/import,
+nyomtatható beállítási lap. Szerveroldali állapotot nem ír, ezért minden
+szerepkör használhatja (POST CSRF-tokennel védett).
+
+Koncepció-ihlet: AICraft Studio (MIT,
+github.com/aicraft-industrial/aicraft-injection-molding-studio) —
+kanónikus hibakódok, beállítási lap, helyi mentés. Kódot és számítási
+motort nem vettünk át (az övék zárt külső API); minden képlet saját.
+Az eredmény tájékoztató kiindulási érték szerszámpróbához.
+
 ## Szerepkör-jogosultságok
 
 Szerepkörök: `admin` (adminisztrátor), `operator` (gyártás/operátor),
@@ -107,6 +127,7 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 | Gyártótér | Í | Í | O | O | O | O |
 | Rendelések | Í | Í | O | — | O | O |
 | Minőség | Í | O | Í | — | O | O |
+| Beállítási segéd | O | O | O | O | O | O |
 | Karbantartás | Í | O | — | Í | O | O |
 | Riportok | O | — | O | O | O | O |
 | Értesítések | Í | — | O | O | O | — |

@@ -10,4 +10,6 @@ return [
     'help.orders.text' => 'Itt hozhatsz létre új gyártási rendelést termék, mennyiség, határidő és prioritás megadásával. A lista a rendelések előrehaladását, a hozzárendelt gépet és a hátralévő mennyiséget mutatja.',
     'help.production.title' => 'Gyártótér — súgó',
     'help.production.text' => 'A gyártótér gépenként mutatja a futó rendelést, a terméket, a szerszámot és a haladást. A rögzítő űrlappal jó darab és selejt rögzíthető; a rendelés előrehaladása és a selejt-Pareto azonnal frissül.',
+    'help.setup.title' => 'Beállítási segéd — súgó',
+    'help.setup.text' => 'Anyag, lövéstömeg, falvastagság, folyási hossz, csigaátmérő és záróerő megadásával T1 első-lövés alapparamétereket kapsz: adagolási út, párna, V/P átkapcsolás, hőmérsékletek, hűtési idő és záróerő-ellenőrzés. A hibatanácsadó kanónikus hibakódokkal ad lépésenkénti javaslatot; a számítás menthető a böngészőben és beállítási lapként nyomtatható.',
 ];

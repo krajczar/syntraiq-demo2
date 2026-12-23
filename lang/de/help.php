@@ -10,4 +10,6 @@ return [
     'help.orders.text' => 'Einen neuen Fertigungsauftrag legen Sie mit Produkt, Menge, Liefertermin und Priorität an. Die Liste zeigt Auftragsfortschritt, zugeordnete Maschine und Restmenge.',
     'help.production.title' => 'Produktionsbereich — Hilfe',
     'help.production.text' => 'Der Produktionsbereich zeigt je Maschine den laufenden Auftrag, das Produkt, das Werkzeug und den Fortschritt. Über das Erfassungsformular melden Sie Gutteile und Ausschuss; Auftragsfortschritt und Ausschuss-Pareto aktualisieren sich sofort.',
+    'help.setup.title' => 'Einstellassistent — Hilfe',
+    'help.setup.text' => 'Mit Material, Schussgewicht, Wanddicke, Fließweglänge, Schneckendurchmesser und Schließkraft erhalten Sie T1-Startparameter: Dosierweg, Polster, V/P-Umschaltung, Temperaturen, Kühlzeit und Schließkraftprüfung. Der Fehlerberater gibt schrittweise Empfehlungen mit kanonischen Fehlercodes; Berechnungen lassen sich im Browser speichern und als Einstellblatt drucken.',
 ];
