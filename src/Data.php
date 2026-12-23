@@ -21,7 +21,7 @@ final class Data
     public static function machines(PDO $db): array
     {
         return $db->query(
-            'SELECT m.*, p.name AS product_name, o.code AS order_code
+            'SELECT m.*, p.name AS product_name, p.cycle_time AS nominal_cycle_time, o.code AS order_code
              FROM machines m
              LEFT JOIN orders o ON o.id = m.current_order_id
              LEFT JOIN products p ON p.id = o.product_id
@@ -37,7 +37,9 @@ final class Data
     public static function orders(PDO $db): array
     {
         return $db->query(
-            'SELECT o.*, p.name AS product_name, m.name AS machine_name
+            'SELECT o.*, p.name AS product_name, p.cycle_time AS nominal_cycle_time,
+                    p.cavities AS product_cavities, m.name AS machine_name,
+                    m.status AS machine_status, m.cycle_time AS machine_cycle_time
              FROM orders o
              JOIN products p ON p.id = o.product_id
              LEFT JOIN machines m ON m.id = o.machine_id
@@ -99,7 +101,7 @@ final class Data
     public static function tools(PDO $db): array
     {
         return $db->query(
-            'SELECT t.*, p.name AS product_name, m.name AS machine_name
+            'SELECT t.*, p.name AS product_name, m.name AS machine_name, m.shots_today AS machine_shots_today
              FROM tools t
              LEFT JOIN products p ON p.id = t.product_id
              LEFT JOIN machines m ON m.id = t.machine_id
@@ -485,6 +487,49 @@ final class Data
             'below_min' => $belowMin,
             'by_category' => $byCategory,
         ];
+    }
+
+
+    // --- Andon ---
+
+    /** Nyitott és nyugtázott Andon-hívások, legrégebbi elöl (eszkalációs sorrend). */
+    public static function andonCalls(PDO $db): array
+    {
+        return $db->query(
+            "SELECT a.*, m.name AS machine_name
+             FROM andon_calls a JOIN machines m ON m.id = a.machine_id
+             WHERE a.status IN ('open', 'acknowledged')
+             ORDER BY FIELD(a.status, 'open', 'acknowledged'), a.created_at, a.id"
+        )->fetchAll();
+    }
+
+    public static function createAndonCall(PDO $db, int $machineId, string $type, string $createdBy): int
+    {
+        $stmt = $db->prepare(
+            "INSERT INTO andon_calls (machine_id, type, status, created_by) VALUES (:m, :t, 'open', :by)"
+        );
+        $stmt->execute(['m' => $machineId, 't' => $type, 'by' => $createdBy]);
+        return (int)$db->lastInsertId();
+    }
+
+    /** Állapotátmenet csak előre: open -> acknowledged -> resolved. */
+    public static function updateAndonCall(PDO $db, int $id, string $status): bool
+    {
+        if ($status === 'acknowledged') {
+            $stmt = $db->prepare(
+                "UPDATE andon_calls SET status = 'acknowledged', acknowledged_at = NOW()
+                 WHERE id = :id AND status = 'open'"
+            );
+        } elseif ($status === 'resolved') {
+            $stmt = $db->prepare(
+                "UPDATE andon_calls SET status = 'resolved', resolved_at = NOW()
+                 WHERE id = :id AND status IN ('open', 'acknowledged')"
+            );
+        } else {
+            return false;
+        }
+        $stmt->execute(['id' => $id]);
+        return $stmt->rowCount() > 0;
     }
 
     public static function findUser(PDO $db, string $username): ?array

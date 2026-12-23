@@ -24,4 +24,11 @@ return [
     'orders.error.qty' => 'Quantity must be a whole number between 1 and 1,000,000.',
     'orders.error.due' => 'Please enter a valid due date.',
     'orders.summary' => 'Summary: {qty} pcs, due {due}',
+    'orders.col.forecast' => 'Completion forecast',
+    'orders.forecast.done' => 'Done',
+    'orders.forecast.on_track' => 'On track',
+    'orders.forecast.at_risk' => 'At risk',
+    'orders.forecast.late' => 'Will be late',
+    'orders.forecast.unknown' => 'Not calculable',
+    'orders.forecast.eta' => 'Expected finish: {time} ({hours} h continuous production)',
 ];

@@ -86,4 +86,7 @@ return [
     'common.csrf.title' => 'Érvénytelen űrlap',
     'common.csrf.text' => 'Az űrlap biztonsági ellenőrzése sikertelen volt. Töltsd újra az oldalt, és próbáld újra.',
     'common.csrf.back' => 'Vissza a belépéshez',
+    'common.nav.andon' => 'Andon tábla',
+    'common.status.acknowledged' => 'Nyugtázva',
+    'common.status.resolved' => 'Lezárva',
 ];

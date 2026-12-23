@@ -86,4 +86,7 @@ return [
     'common.csrf.title' => '유효하지 않은 양식',
     'common.csrf.text' => '양식 보안 검사가 실패했습니다. 페이지를 새로고침한 후 다시 시도하세요.',
     'common.csrf.back' => '로그인으로 돌아가기',
+    'common.nav.andon' => '안돈 보드',
+    'common.status.acknowledged' => '확인됨',
+    'common.status.resolved' => '완료됨',
 ];

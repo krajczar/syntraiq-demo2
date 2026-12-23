@@ -131,6 +131,14 @@ View::header('tools.title', 'tools');
         $remaining = (int)$tool['maintenance_due_shots'] - (int)$tool['shots_total'];
         $dueKey = $remaining < 0 ? 'tools.due.overdue' : ($remaining < 20000 ? 'tools.due.soon' : 'tools.due.ok');
         $dueClass = $remaining < 0 ? 'st-maintenance' : ($remaining < 20000 ? 'st-setup' : 'st-done');
+        // Élettartam-előrejelzés: kihasználtság és becsült hátralévő napok
+        // a gép mai löketszáma alapján (csak gépben lévő szerszámnál).
+        $lifePct = (int)$tool['maintenance_due_shots'] > 0
+            ? min(100, (int)round((int)$tool['shots_total'] / (int)$tool['maintenance_due_shots'] * 100)) : 0;
+        $shotsToday = (int)($tool['machine_shots_today'] ?? 0);
+        $daysLeft = $remaining > 0 && $shotsToday > 0 ? $remaining / $shotsToday : null;
+        $forecastDate = $daysLeft !== null
+            ? (new DateTimeImmutable())->modify('+' . (int)ceil($daysLeft) . ' days') : null;
       ?>
       <tr>
         <td><strong><?= e($tool['code']) ?></strong></td>
@@ -143,6 +151,8 @@ View::header('tools.title', 'tools');
         <td>
           <span class="badge <?= $dueClass ?>"><?= t($dueKey) ?></span>
           <small class="muted"><?= t('tools.shots_remaining', ['count' => $fmt->number($remaining)]) ?></small>
+          <span class="life-track" role="img" aria-label="<?= t('tools.life.used', ['percent' => $lifePct]) ?>"><span class="life-fill<?= $lifePct >= 100 ? ' life-over' : ($lifePct >= 85 ? ' life-warn' : '') ?>" style="width:<?= $lifePct ?>%"></span></span>
+          <small class="muted"><?= t('tools.life.used', ['percent' => $lifePct]) ?><?php if ($forecastDate): ?> · <?= t('tools.life.forecast', ['days' => $fmt->number($daysLeft, 1), 'date' => $fmt->date($forecastDate->format('Y-m-d'))]) ?><?php endif; ?></small>
         </td>
         <?php if (Auth::canWrite('tools')): ?><td><a class="btn ghost" href="/tools.php?id=<?= (int)$tool['id'] ?>"><?= t('tools.action.edit') ?></a></td><?php endif; ?>
       </tr>

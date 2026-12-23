@@ -24,4 +24,11 @@ return [
     'orders.error.qty' => 'Die Menge muss eine ganze Zahl zwischen 1 und 1.000.000 sein.',
     'orders.error.due' => 'Bitte einen gültigen Liefertermin eingeben.',
     'orders.summary' => 'Zusammenfassung: {qty} Stk., Termin {due}',
+    'orders.col.forecast' => 'Fertigstellungsprognose',
+    'orders.forecast.done' => 'Fertig',
+    'orders.forecast.on_track' => 'Im Plan',
+    'orders.forecast.at_risk' => 'Gefährdet',
+    'orders.forecast.late' => 'Wird verspätet',
+    'orders.forecast.unknown' => 'Nicht berechenbar',
+    'orders.forecast.eta' => 'Erwartetes Ende: {time} ({hours} Std. Dauerproduktion)',
 ];

@@ -24,4 +24,11 @@ return [
     'orders.error.qty' => '수량은 1에서 1,000,000 사이의 정수여야 합니다.',
     'orders.error.due' => '유효한 납기일을 입력하세요.',
     'orders.summary' => '요약: {qty}개, 납기 {due}',
+    'orders.col.forecast' => '완료 예측',
+    'orders.forecast.done' => '완료',
+    'orders.forecast.on_track' => '일정 내 완료',
+    'orders.forecast.at_risk' => '위험',
+    'orders.forecast.late' => '지연 예상',
+    'orders.forecast.unknown' => '계산 불가',
+    'orders.forecast.eta' => '예상 완료: {time} (연속 생산 {hours}시간)',
 ];

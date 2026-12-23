@@ -12,4 +12,6 @@ return [
     'help.production.text' => 'Der Produktionsbereich zeigt je Maschine den laufenden Auftrag, das Produkt, das Werkzeug und den Fortschritt. Über das Erfassungsformular melden Sie Gutteile und Ausschuss; Auftragsfortschritt und Ausschuss-Pareto aktualisieren sich sofort.',
     'help.setup.title' => 'Einstellassistent — Hilfe',
     'help.setup.text' => 'Mit Material, Schussgewicht, Wanddicke, Fließweglänge, Schneckendurchmesser und Schließkraft erhalten Sie T1-Startparameter: Dosierweg, Polster, V/P-Umschaltung, Temperaturen, Kühlzeit und Schließkraftprüfung. Der Fehlerberater gibt schrittweise Empfehlungen mit kanonischen Fehlercodes; Berechnungen lassen sich im Browser speichern und als Einstellblatt drucken.',
+    'help.andon.title' => 'Andon-Tafel — Hilfe',
+    'help.andon.text' => 'Die Andon-Tafel zeigt den Live-Anlagenstatus für große Bildschirme: Status je Maschine, OEE, Zykluszeit-Abweichung vom Soll und Datenaktualität. Hilferufe an Schichtleiter, Material, Qualität oder Instandhaltung lassen sich starten, bestätigen und abschließen; nach 15 Minuten warnt ein Ruf, nach 30 Minuten wird er kritisch. Die Seite aktualisiert sich alle 30 Sekunden.',
 ];

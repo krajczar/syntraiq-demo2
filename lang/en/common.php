@@ -86,4 +86,7 @@ return [
     'common.csrf.title' => 'Invalid form',
     'common.csrf.text' => 'The form security check failed. Reload the page and try again.',
     'common.csrf.back' => 'Back to sign in',
+    'common.nav.andon' => 'Andon board',
+    'common.status.acknowledged' => 'Acknowledged',
+    'common.status.resolved' => 'Resolved',
 ];

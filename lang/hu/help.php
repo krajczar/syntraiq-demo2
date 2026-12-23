@@ -12,4 +12,6 @@ return [
     'help.production.text' => 'A gyártótér gépenként mutatja a futó rendelést, a terméket, a szerszámot és a haladást. A rögzítő űrlappal jó darab és selejt rögzíthető; a rendelés előrehaladása és a selejt-Pareto azonnal frissül.',
     'help.setup.title' => 'Beállítási segéd — súgó',
     'help.setup.text' => 'Anyag, lövéstömeg, falvastagság, folyási hossz, csigaátmérő és záróerő megadásával T1 első-lövés alapparamétereket kapsz: adagolási út, párna, V/P átkapcsolás, hőmérsékletek, hűtési idő és záróerő-ellenőrzés. A hibatanácsadó kanónikus hibakódokkal ad lépésenkénti javaslatot; a számítás menthető a böngészőben és beállítási lapként nyomtatható.',
+    'help.andon.title' => 'Andon tábla — súgó',
+    'help.andon.text' => 'Az Andon tábla nagy képernyőre készült élő üzemállapot: gépenként állapot, OEE, ciklusidő-eltérés a névlegestől és adatfrissesség. Segítséghívás indítható műszakvezetőhöz, anyagellátáshoz, minőségügyhöz vagy karbantartáshoz; a hívás nyugtázható és lezárható, kora alapján 15 percnél figyelmeztet, 30 percnél kritikus. Az oldal 30 másodpercenként frissül.',
 ];

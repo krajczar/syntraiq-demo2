@@ -37,6 +37,7 @@ $schema = [
     'DROP TABLE IF EXISTS measurements',
     'DROP TABLE IF EXISTS production_entries',
     'DROP TABLE IF EXISTS tools',
+    'DROP TABLE IF EXISTS andon_calls',
     'DROP TABLE IF EXISTS alerts',
     'DROP TABLE IF EXISTS oee_history',
     'DROP TABLE IF EXISTS scrap_reasons',
@@ -184,6 +185,18 @@ $schema = [
         created_at DATETIME NOT NULL,
         FOREIGN KEY (machine_id) REFERENCES machines(id)
     ) ENGINE=InnoDB",
+    "CREATE TABLE andon_calls (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        machine_id INT NOT NULL,
+        type VARCHAR(30) NOT NULL DEFAULT 'supervisor',
+        status VARCHAR(20) NOT NULL DEFAULT 'open',
+        created_by VARCHAR(100) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        acknowledged_at DATETIME NULL,
+        resolved_at DATETIME NULL,
+        KEY idx_andon_status_created (status, created_at),
+        FOREIGN KEY (machine_id) REFERENCES machines(id)
+    ) ENGINE=InnoDB",
     "CREATE TABLE oee_history (
         day DATE PRIMARY KEY,
         oee DECIMAL(5,1) NOT NULL
@@ -325,7 +338,7 @@ foreach ($orders as [$code, $pid, $qty, $produced, $status, $prio, $due]) {
 // Gépek
 $machines = [
     ['ENGEL 120/1', 'running', 1, 87.4, 24.6, 3120],
-    ['ENGEL 220/1', 'running', 2, 81.2, 38.9, 1985],
+    ['ENGEL 220/1', 'running', 2, 81.2, 41.2, 1985],
     ['ENGEL 80/2', 'setup', null, 64.8, 19.3, 640],
     ['DEMAG 100', 'idle', null, 58.1, 27.5, 0],
 ];
@@ -335,6 +348,10 @@ $stmt = $pdo->prepare(
 foreach ($machines as $m) {
     $stmt->execute($m);
 }
+// Adatfrissesség mintája az Andon táblához (telemetria utolsó jelentése)
+$pdo->exec("UPDATE machines SET last_seen_at = DATE_SUB(NOW(), INTERVAL 2 MINUTE) WHERE status = 'running'");
+$pdo->exec("UPDATE machines SET last_seen_at = DATE_SUB(NOW(), INTERVAL 18 MINUTE) WHERE status = 'setup'");
+
 // Gépi API-tokenek: nyers érték csak storage/machine-tokens.txt (600),
 // adatbázisba kizárólag SHA-256 hash kerül.
 $tokenLines = [];
@@ -362,6 +379,16 @@ $stmt = $pdo->prepare('INSERT INTO alerts (machine_id, message_key, created_at) 
 foreach ($alerts as [$mid, $key, $when]) {
     $stmt->execute([$mid, $key, (new DateTimeImmutable())->modify($when)->format('Y-m-d H:i:s')]);
 }
+
+// Andon minta hívások (egy nyitott, egy nyugtázott)
+$stmt = $pdo->prepare(
+    'INSERT INTO andon_calls (machine_id, type, status, created_by, created_at, acknowledged_at) VALUES (?, ?, ?, ?, ?, ?)'
+);
+$stmt->execute([3, 'maintenance', 'open', 'Operátor Ottó',
+    (new DateTimeImmutable())->modify('-18 minutes')->format('Y-m-d H:i:s'), null]);
+$stmt->execute([1, 'material', 'acknowledged', 'Operátor Ottó',
+    (new DateTimeImmutable())->modify('-42 minutes')->format('Y-m-d H:i:s'),
+    (new DateTimeImmutable())->modify('-35 minutes')->format('Y-m-d H:i:s')]);
 
 // OEE elmúlt 7 nap
 $stmt = $pdo->prepare('INSERT INTO oee_history (day, oee) VALUES (?, ?)');

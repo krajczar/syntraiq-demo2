@@ -24,4 +24,11 @@ return [
     'orders.error.qty' => 'A mennyiség 1 és 1 000 000 közötti egész szám legyen.',
     'orders.error.due' => 'Adj meg érvényes határidőt.',
     'orders.summary' => 'Összesítő: {qty} db, határidő {due}',
+    'orders.col.forecast' => 'Befejezési előrejelzés',
+    'orders.forecast.done' => 'Kész',
+    'orders.forecast.on_track' => 'Határidőre kész',
+    'orders.forecast.at_risk' => 'Kockázatos',
+    'orders.forecast.late' => 'Késni fog',
+    'orders.forecast.unknown' => 'Nem számítható',
+    'orders.forecast.eta' => 'Várható befejezés: {time} ({hours} óra folyamatos termelés)',
 ];

@@ -16,6 +16,7 @@ final class View
             ['production', '/production.php', 'common.nav.production', '▣'],
             ['quality', '/quality.php', 'common.nav.quality', '✓'],
             ['setup', '/setup.php', 'common.nav.setup', '◎'],
+            ['andon', '/andon.php', 'common.nav.andon', '◉'],
             ['maintenance', '/maintenance.php', 'common.nav.maintenance', '⚒'],
             ['reports', '/reports.php', 'common.nav.reports', '▥'],
             ['notifications', '/notifications.php', 'common.nav.notifications', '✉'],

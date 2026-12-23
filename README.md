@@ -106,6 +106,26 @@ kanónikus hibakódok, beállítási lap, helyi mentés. Kódot és számítási
 motort nem vettünk át (az övék zárt külső API); minden képlet saját.
 Az eredmény tájékoztató kiindulási érték szerszámpróbához.
 
+## Andon, előrejelzések (2026-12-23)
+
+- **Andon élő tábla** (`/andon.php`, `andon_calls` tábla,
+  `tools/migrate-andon.php` idempotens migrációval): gépenkénti állapot
+  nagy képernyőre, OEE, ciklusidő-eltérés a termék névleges
+  ciklusidejéhez képest (5%-nál figyelmeztetés, 10%-nál kritikus),
+  adatfrissesség az utolsó telemetria-jelentés alapján (`last_seen_at`).
+  Segítséghívás műszakvezetőhöz, anyagellátáshoz, minőségügyhöz vagy
+  karbantartáshoz; állapotátmenet csak előre (nyitott → nyugtázott →
+  lezárt), híváskor 15 percnél figyelmeztetés, 30 percnél kritikus.
+  Írás: admin/operátor/minőségügy/karbantartás, CSRF-védelemmel.
+  Az oldal 30 másodpercenként frissül, űrlapkitöltés közben nem.
+- **Rendelés-befejezési előrejelzés** a Rendelések oldalon: hátralévő
+  mennyiség, fészekszám és ciklusidő (futó gépnél tényleges, egyébként
+  névleges) alapján várható befejezés folyamatos termeléssel, és
+  határidő-kockázat (határidőre kész / kockázatos / késni fog).
+- **Szerszám-élettartam előrejelzés** a Szerszámok oldalon:
+  kihasználtsági sáv és becsült karbantartási dátum a gép mai
+  löketszáma alapján.
+
 ## Szerepkör-jogosultságok
 
 Szerepkörök: `admin` (adminisztrátor), `operator` (gyártás/operátor),
@@ -128,6 +148,7 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 | Rendelések | Í | Í | O | — | O | O |
 | Minőség | Í | O | Í | — | O | O |
 | Beállítási segéd | O | O | O | O | O | O |
+| Andon tábla | Í | Í | Í | Í | O | O |
 | Karbantartás | Í | O | — | Í | O | O |
 | Riportok | O | — | O | O | O | O |
 | Értesítések | Í | — | O | O | O | — |

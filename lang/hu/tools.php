@@ -31,4 +31,6 @@ return [
     'tools.due.soon' => 'Hamarosan esedékes',
     'tools.due.ok' => 'Rendben',
     'tools.shots_remaining' => ['one' => 'Még {count} löket', 'other' => 'Még {count} löket'],
+    'tools.life.used' => 'Élettartam {percent}% kihasználva',
+    'tools.life.forecast' => 'becsült karbantartás {days} nap múlva ({date})',
 ];

@@ -84,10 +84,35 @@ View::help('orders');
           <th><?= t('orders.col.machine') ?></th>
           <th><?= t('orders.col.status') ?></th>
           <th><?= t('orders.col.due') ?></th>
+          <th><?= t('orders.col.forecast') ?></th>
         </tr>
       </thead>
       <tbody>
-        <?php foreach ($orders as $o): $pct = $o['qty'] > 0 ? min(100, (int)round($o['produced'] / $o['qty'] * 100)) : 0; ?>
+        <?php foreach ($orders as $o):
+          $pct = $o['qty'] > 0 ? min(100, (int)round($o['produced'] / $o['qty'] * 100)) : 0;
+          // Befejezési előrejelzés: hátralévő darab / (fészekszám × 3600 / ciklusidő).
+          // Futó gépnél a gép tényleges ciklusideje, egyébként a termék névleges
+          // ciklusideje a kiindulás; folyamatos termelést feltételez.
+          $remainingQty = max(0, (int)$o['qty'] - (int)$o['produced']);
+          $cycle = ($o['machine_status'] ?? '') === 'running' && (float)($o['machine_cycle_time'] ?? 0) > 0
+              ? (float)$o['machine_cycle_time'] : (float)($o['nominal_cycle_time'] ?? 0);
+          $cavities = max(1, (int)($o['product_cavities'] ?? 1));
+          $ratePerHour = $cycle > 0 ? $cavities * 3600 / $cycle : 0;
+          $hoursLeft = $ratePerHour > 0 ? $remainingQty / $ratePerHour : null;
+          $eta = $hoursLeft !== null ? (new DateTimeImmutable())->modify('+' . (int)ceil($hoursLeft * 60) . ' minutes') : null;
+          $dueEnd = (new DateTimeImmutable($o['due_date']))->setTime(23, 59, 59);
+          if ($o['status'] === 'done' || $remainingQty === 0) {
+              $risk = 'done';
+          } elseif ($eta === null) {
+              $risk = 'unknown';
+          } elseif ($eta > $dueEnd) {
+              $risk = 'late';
+          } elseif ($eta > $dueEnd->modify('-24 hours')) {
+              $risk = 'at_risk';
+          } else {
+              $risk = 'on_track';
+          }
+        ?>
         <tr>
           <td><strong><?= e($o['code']) ?></strong></td>
           <td><?= e($o['product_name']) ?></td>
@@ -99,6 +124,12 @@ View::help('orders');
           <td><?= e($o['machine_name'] ?? '—') ?></td>
           <td><?= View::statusBadge($o['status']) ?></td>
           <td><?= $fmt->date($o['due_date']) ?></td>
+          <td>
+            <span class="badge risk-<?= $risk ?>"><?= t('orders.forecast.' . $risk) ?></span>
+            <?php if ($eta !== null && $risk !== 'done'): ?>
+            <small class="muted"><?= t('orders.forecast.eta', ['time' => $fmt->dateTime($eta->format('Y-m-d H:i:s')), 'hours' => $fmt->number($hoursLeft, 1)]) ?></small>
+            <?php endif; ?>
+          </td>
         </tr>
         <?php endforeach; ?>
       </tbody>

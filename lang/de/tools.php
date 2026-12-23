@@ -31,4 +31,6 @@ return [
     'tools.due.soon' => 'Bald fällig',
     'tools.due.ok' => 'OK',
     'tools.shots_remaining' => ['one' => 'noch {count} Schuss', 'other' => 'noch {count} Schüsse'],
+    'tools.life.used' => 'Lebensdauer {percent} % verbraucht',
+    'tools.life.forecast' => 'Wartung geschätzt in {days} Tagen ({date})',
 ];

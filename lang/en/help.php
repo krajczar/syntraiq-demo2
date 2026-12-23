@@ -12,4 +12,6 @@ return [
     'help.production.text' => 'The production floor shows the running order, product, tool and progress for each machine. Use the recording form to log good parts and scrap; order progress and the scrap Pareto update immediately.',
     'help.setup.title' => 'Setup Assistant — help',
     'help.setup.text' => 'Enter material, shot weight, wall thickness, flow length, screw diameter and clamp force to get T1 first-shot baseline parameters: metering stroke, cushion, V/P switchover, temperatures, cooling time and clamp force check. The defect advisor gives step-by-step advice with canonical defect codes; calculations can be saved in the browser and printed as a setup sheet.',
+    'help.andon.title' => 'Andon board — help',
+    'help.andon.text' => 'The Andon board is a live plant status view for big screens: per-machine status, OEE, cycle-time deviation from nominal and data freshness. Help calls can be started for supervisor, material, quality or maintenance; calls can be acknowledged and resolved, warn after 15 minutes and turn critical after 30. The page refreshes every 30 seconds.',
 ];

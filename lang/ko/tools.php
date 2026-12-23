@@ -31,4 +31,6 @@ return [
     'tools.due.soon' => '곧 기한 도래',
     'tools.due.ok' => '정상',
     'tools.shots_remaining' => ['one' => '{count}샷 남음', 'other' => '{count}샷 남음'],
+    'tools.life.used' => '수명 {percent}% 사용',
+    'tools.life.forecast' => '유지보수 예상 {days}일 후 ({date})',
 ];

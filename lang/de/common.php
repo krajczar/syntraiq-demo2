@@ -86,4 +86,7 @@ return [
     'common.csrf.title' => 'Ungültiges Formular',
     'common.csrf.text' => 'Die Sicherheitsprüfung des Formulars ist fehlgeschlagen. Laden Sie die Seite neu und versuchen Sie es erneut.',
     'common.csrf.back' => 'Zurück zur Anmeldung',
+    'common.nav.andon' => 'Andon-Tafel',
+    'common.status.acknowledged' => 'Bestätigt',
+    'common.status.resolved' => 'Abgeschlossen',
 ];

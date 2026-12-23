@@ -199,3 +199,42 @@ tr.below-min td{background:rgba(214,69,69,.06)}
   .card{border:none;box-shadow:none;padding:0}
   body{background:#fff}
 }
+
+/* Andon élő tábla, rendelés-előrejelzés, szerszám-élettartam (2026-12-23) */
+.andon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1rem}
+.andon-card{border-top:6px solid var(--border)}
+.andon-card.st-border-running{border-top-color:#1f9d63}
+.andon-card.st-border-setup{border-top-color:#e0a100}
+.andon-card.st-border-maintenance{border-top-color:#d64545}
+.andon-card.st-border-idle{border-top-color:#9aa7b4}
+.andon-card.has-call{outline:2px solid #d64545}
+.andon-card header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.andon-name{font-size:1.25rem}
+.andon-stats{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:.6rem 0 0}
+.andon-stats dt{color:var(--muted);font-size:.8rem}
+.andon-stats dd{margin:0;font-weight:700;font-size:1.05rem}
+.badge.dev-ok{background:#dcf3e7;color:#0d6e43}
+.badge.dev-warn{background:#fdf0d3;color:#8a5c00}
+.badge.dev-bad{background:#fbe0e0;color:#9c2323}
+html[data-theme="dark"] .badge.dev-ok{background:#123c29;color:#7fe0b2}
+html[data-theme="dark"] .badge.dev-warn{background:#42320d;color:#ffd97a}
+html[data-theme="dark"] .badge.dev-bad{background:#471b1b;color:#ffb3b3}
+.andon-call-flag{color:#9c2323;font-weight:700;margin:.6rem 0 0}
+html[data-theme="dark"] .andon-call-flag{color:#ffb3b3}
+.andon-calls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.7rem}
+.andon-calls li{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.6rem;border:1px solid var(--border);border-radius:10px}
+.andon-calls li.age-warn{border-color:#e0a100}
+.andon-calls li.age-critical{border-color:#d64545;background:rgba(214,69,69,.06)}
+.andon-calls small{display:block}
+.inline-actions{display:flex;gap:.5rem}
+.badge.risk-on_track,.badge.risk-done{background:#dcf3e7;color:#0d6e43}
+.badge.risk-at_risk{background:#fdf0d3;color:#8a5c00}
+.badge.risk-late{background:#fbe0e0;color:#9c2323}
+.badge.risk-unknown{background:var(--surface-2);color:var(--muted)}
+html[data-theme="dark"] .badge.risk-on_track,html[data-theme="dark"] .badge.risk-done{background:#123c29;color:#7fe0b2}
+html[data-theme="dark"] .badge.risk-at_risk{background:#42320d;color:#ffd97a}
+html[data-theme="dark"] .badge.risk-late{background:#471b1b;color:#ffb3b3}
+.life-track{display:block;background:var(--surface-2);border-radius:99px;height:8px;overflow:hidden;margin:.35rem 0;min-width:120px}
+.life-fill{display:block;height:100%;background:var(--blue);border-radius:99px}
+.life-fill.life-warn{background:#e0a100}
+.life-fill.life-over{background:#d64545}

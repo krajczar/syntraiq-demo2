@@ -31,4 +31,6 @@ return [
     'tools.due.soon' => 'Due soon',
     'tools.due.ok' => 'OK',
     'tools.shots_remaining' => ['one' => '{count} shot left', 'other' => '{count} shots left'],
+    'tools.life.used' => 'Life {percent}% used',
+    'tools.life.forecast' => 'maintenance estimated in {days} days ({date})',
 ];
