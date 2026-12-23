@@ -41,6 +41,8 @@ final class Auth
 
     /** Írási (módosító űrlap/POST) jog oldalanként. */
     private const WRITE = [
+        // Gépek oldalon csak a gépi API-token generálása/rotálása írható, adminnal.
+        'machines'      => ['admin'],
         'tools'         => ['admin', 'maintenance'],
         'products'      => ['admin'],
         'production'    => ['admin', 'operator'],

@@ -29,6 +29,27 @@ final class Data
         )->fetchAll();
     }
 
+    /**
+     * Gépi API-token generálása/rotálása a felületről (az 1.0 mintájára).
+     * A nyers token csak a visszatérési értékben szerepel (egyszeri
+     * megjelenítésre); adatbázisba kizárólag a SHA-256 hash kerül,
+     * fájlba nem írjuk. Null, ha nincs ilyen gép.
+     * @return array{name:string, token:string}|null
+     */
+    public static function rotateMachineToken(PDO $db, int $machineId): ?array
+    {
+        $stmt = $db->prepare('SELECT name FROM machines WHERE id = :id');
+        $stmt->execute(['id' => $machineId]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) {
+            return null;
+        }
+        $token = bin2hex(random_bytes(32));
+        $db->prepare('UPDATE machines SET api_token_hash = :h WHERE id = :id')
+            ->execute(['h' => hash('sha256', $token), 'id' => $machineId]);
+        return ['name' => (string)$name, 'token' => $token];
+    }
+
     public static function products(PDO $db): array
     {
         return $db->query('SELECT * FROM products ORDER BY name')->fetchAll();

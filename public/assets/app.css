@@ -118,6 +118,7 @@ th{color:var(--muted);font-size:.85rem}
 td.num,th.num{text-align:right}
 .progress{display:block;background:var(--surface-2);border-radius:99px;height:8px;min-width:110px;overflow:hidden;margin-bottom:.25rem}
 .progress span{display:block;height:100%;background:var(--blue)}
+#new-token{flex:1;min-width:min(420px,100%);font-family:ui-monospace,Menlo,Consolas,monospace}
 .notice{border-radius:10px;padding:.7rem 1rem;margin:0}
 .notice.success{background:#dcf3e7;color:#0d6e43}
 .notice.error{background:#fbe0e0;color:#9c2323}

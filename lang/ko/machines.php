@@ -1,5 +1,5 @@
 <?php
-// Language: Korean (한국어) — status: complete — last modified: 2026-12-21
+// Language: Korean (한국어) — status: complete — last modified: 2026-12-23
 return [
     'machines.title' => '사출성형기',
     'machines.search.placeholder' => '사출성형기 또는 제품으로 검색…',
@@ -14,6 +14,17 @@ return [
     'machines.unit.seconds' => '초',
     'machines.empty.title' => '결과 없음',
     'machines.empty.text' => '검색 및 필터와 일치하는 사출성형기가 없습니다. 필터를 지우면 전체 목록을 볼 수 있습니다.',
+    'machines.col.token' => 'API 토큰',
+    'machines.col.action' => '작업',
+    'machines.token.has' => '토큰 있음',
+    'machines.token.none' => '토큰 없음',
+    'machines.token.generate' => '토큰 생성',
+    'machines.token.rotate' => '토큰 재생성',
+    'machines.token.confirm_rotate' => '새 토큰을 생성하면 기존 토큰이 무효화되며 엣지 장치를 다시 설정해야 합니다. 계속하시겠습니까?',
+    'machines.token.new_title' => '새 API 토큰: {machine}',
+    'machines.token.new_text' => '이 토큰을 엣지 장치에 설정하세요 (X-API-KEY). 지금만 표시되며 다시 나타나지 않습니다. 시스템에는 해시만 저장됩니다.',
+    'machines.token.copy' => '복사',
+    'machines.token.copied' => '복사됨',
     'machines.count' => [
         'one' => '사출성형기 {count}대',
         'other' => '사출성형기 {count}대',

@@ -1,5 +1,5 @@
 <?php
-// Language: English — status: complete — last modified: 2026-12-21
+// Language: English — status: complete — last modified: 2026-12-23
 return [
     'machines.title' => 'Machines',
     'machines.search.placeholder' => 'Search by machine or product…',
@@ -14,6 +14,17 @@ return [
     'machines.unit.seconds' => 's',
     'machines.empty.title' => 'No results',
     'machines.empty.text' => 'No machine matches the search and filters. Clear the filters to see the full list.',
+    'machines.col.token' => 'API token',
+    'machines.col.action' => 'Action',
+    'machines.token.has' => 'Token set',
+    'machines.token.none' => 'No token',
+    'machines.token.generate' => 'Generate token',
+    'machines.token.rotate' => 'Regenerate token',
+    'machines.token.confirm_rotate' => 'Generating a new token invalidates the current one and the edge device must be reconfigured. Continue?',
+    'machines.token.new_title' => 'New API token: {machine}',
+    'machines.token.new_text' => 'Set this token on the edge device (X-API-KEY). It is shown only now and will not appear again; the system stores only its hash.',
+    'machines.token.copy' => 'Copy',
+    'machines.token.copied' => 'Copied',
     'machines.count' => [
         'one' => '{count} machine',
         'other' => '{count} machines',

@@ -1,5 +1,5 @@
 <?php
-// Nyelv: Magyar — állapot: teljes — utolsó módosítás: 2026-12-21
+// Nyelv: Magyar — állapot: teljes — utolsó módosítás: 2026-12-23
 return [
     'machines.title' => 'Gépek',
     'machines.search.placeholder' => 'Keresés gépnév vagy termék alapján…',
@@ -14,6 +14,17 @@ return [
     'machines.unit.seconds' => 'mp',
     'machines.empty.title' => 'Nincs találat',
     'machines.empty.text' => 'A keresésre és szűrőkre egyetlen gép sem felel meg. Töröld a szűrőket a teljes lista megtekintéséhez.',
+    'machines.col.token' => 'API token',
+    'machines.col.action' => 'Művelet',
+    'machines.token.has' => 'Van token',
+    'machines.token.none' => 'Nincs token',
+    'machines.token.generate' => 'Token generálása',
+    'machines.token.rotate' => 'Token újragenerálása',
+    'machines.token.confirm_rotate' => 'Új token generálása érvényteleníti a jelenlegit, az edge eszközt újra kell konfigurálni. Folytatod?',
+    'machines.token.new_title' => 'Új API token: {machine}',
+    'machines.token.new_text' => 'Állítsd be ezt a tokent az edge eszközön (X-API-KEY). Csak most látható, többször nem jelenik meg; a rendszer csak a hash-ét tárolja.',
+    'machines.token.copy' => 'Másolás',
+    'machines.token.copied' => 'Másolva',
     'machines.count' => [
         'one' => '{count} gép',
         'other' => '{count} gép',

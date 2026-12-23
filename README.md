@@ -141,7 +141,7 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 | Oldal | admin | operator | quality | maintenance | manager | viewer |
 |---|---|---|---|---|---|---|
 | Vezérlőpult | O | O | O | O | O | O |
-| Gépek | O | O | O | O | O | O |
+| Gépek | Í | O | O | O | O | O |
 | Szerszámok | Í | O | O | Í | O | O |
 | Termékek | Í | O | O | O | O | O |
 | Gyártótér | Í | Í | O | O | O | O |
@@ -155,6 +155,9 @@ Jelmagyarázat: **Í** = olvasás + írás, **O** = csak olvasás, — = nincs h
 | Felhasználók | Í | — | — | — | — | — |
 | Beállítások | Í | — | — | — | — | — |
 | ERP áttekintő, partnerek, cikkek, raktárak, beszerzés, értékesítés | Í | — | — | — | O | O |
+
+A Gépek oldalon az admin írási joga a gépi API-token
+generálására/rotálására vonatkozik, a lista egyébként csak olvasható.
 
 PDF: műszakjelentés minden szerepkörnek; OEE riport operator kivételével;
 minőségi tanúsítvány admin, quality, manager és viewer szerepkörnek.
@@ -179,7 +182,12 @@ Végpont: `POST /api/telemetry.php`, gépenkénti tokennel
 (`Authorization: Bearer <token>` vagy `X-Machine-Token` fejléc).
 A token SHA-256 hash-e tárolódik (`machines.api_token_hash`), nyers
 token csak a gépnél és a `storage/machine-tokens.txt` fájlban (600)
-van meg. Új token / rotálás: `php tools/machine-token.php "ENGEL 120/1"`.
+van meg. Új token / rotálás a Gépek oldalon gombbal (csak admin,
+CSRF-védett POST; a nyers token egyszer, másolhatóan jelenik meg,
+csak a hash-e tárolódik, és nem kerül a `machine-tokens.txt`
+fájlba), vagy parancssorból: `php tools/machine-token.php "ENGEL 120/1"`.
+A Gépek lista jelzi, van-e már token a géphez; rotáláskor a régi
+token érvényét veszti, erre a felület megerősítést kér.
 Meglévő adatbázisra: `php tools/migrate-telemetry.php` (idempotens).
 
 Kérés JSON: egyetlen esemény vagy `{"events":[...]}` köteg
