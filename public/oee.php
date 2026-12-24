@@ -105,6 +105,12 @@ View::help('oee');
   <article class="card kpi">
     <span class="kpi-label"><?= t('oee.kpi.oee') ?></span>
     <span class="kpi-value"><?= $pct($total['oee']) ?></span>
+    <?php if ($total['machines_included'] < $total['machines_total']): ?>
+    <span class="kpi-sub"><?= t('oee.total.note', [
+        'included' => $total['machines_included'],
+        'all' => $total['machines_total'],
+    ]) ?></span>
+    <?php endif; ?>
   </article>
 </section>
 
@@ -129,6 +135,9 @@ View::help('oee');
       <?php
         $biggest = null;
         foreach ($lossKeys as $key) {
+            if ($row['loss_' . $key] === null) {
+                continue;
+            }
             if ($biggest === null
                 || $row['loss_' . $key] > $row['loss_' . $biggest]) {
                 $biggest = $key;
@@ -197,9 +206,11 @@ View::help('oee');
         <td><strong><?= e($row['machine_name']) ?></strong></td>
         <td class="num"><?= $fmt->number($row['planned_minutes']) ?></td>
         <?php foreach ($lossKeys as $key): ?>
-        <td class="num"><?= $fmt->number($row['loss_' . $key]) ?></td>
+        <td class="num"><?= $row['loss_' . $key] === null
+            ? '—' : $fmt->number($row['loss_' . $key]) ?></td>
         <?php endforeach; ?>
-        <td class="num"><strong><?= $fmt->number($row['valuable_minutes']) ?></strong></td>
+        <td class="num"><strong><?= $row['valuable_minutes'] === null
+            ? '—' : $fmt->number($row['valuable_minutes']) ?></strong></td>
       </tr>
       <?php endforeach; ?>
     </tbody>

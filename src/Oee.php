@@ -83,8 +83,10 @@ final class Oee
         $l5 = $scrapProcess * $perPieceMin;
         $l6 = $scrapStartup * $perPieceMin;
         $speedRaw = $ot - $l3 - $ideal;
-        $capped = $speedRaw < 0;
-        $l4 = max(0.0, $speedRaw);
+        $capped = $perPieceMin > 0 && $speedRaw < 0;
+        // Ideális ciklusidő nélkül a sebesség- és selejtveszteség,
+        // valamint az értékes idő nem számolható: null, nem nulla.
+        $l4 = $perPieceMin > 0 ? max(0.0, $speedRaw) : null;
 
         $availability = $ppt > 0 ? $ot / $ppt : null;
         $performance = $ot > 0 && $perPieceMin > 0
@@ -100,10 +102,10 @@ final class Oee
             'loss_setup' => $l2,
             'loss_minor_stop' => $l3,
             'loss_speed' => $l4,
-            'loss_scrap_process' => $l5,
-            'loss_scrap_startup' => $l6,
-            'valuable_minutes' => $valuable,
-            'ideal_minutes' => $ideal,
+            'loss_scrap_process' => $perPieceMin > 0 ? $l5 : null,
+            'loss_scrap_startup' => $perPieceMin > 0 ? $l6 : null,
+            'valuable_minutes' => $perPieceMin > 0 ? $valuable : null,
+            'ideal_minutes' => $perPieceMin > 0 ? $ideal : null,
             'availability' => $availability,
             'performance' => $performance,
             'quality' => $quality,
@@ -194,8 +196,15 @@ final class Oee
             ];
         }
 
-        // Összesítő: az összetevők időösszegeiből (nem átlagok átlaga).
-        $sum = fn(string $key): float => array_sum(array_column($rows, $key));
+        // Összesítő: az összetevők időösszegeiből (nem átlagok átlaga),
+        // csak az ideális ciklusidővel rendelkező gépekre, hogy a
+        // teljesítmény és az OEE ugyanarra a gépkörre vonatkozzon.
+        // Ha egy gépen sincs ideális ciklus, minden gép szerepel,
+        // a teljesítmény és az OEE ilyenkor nem számolható.
+        $known = array_values(array_filter(
+            $rows, fn(array $row): bool => $row['has_ideal_cycle']));
+        $base = $known ?: $rows;
+        $sum = fn(string $key): float => array_sum(array_column($base, $key));
         $ppt = $sum('planned_minutes');
         $ot = $sum('operating_minutes');
         $ideal = $sum('ideal_minutes');
@@ -220,6 +229,8 @@ final class Oee
             && $total['performance'] !== null && $total['quality'] !== null)
             ? $total['availability'] * $total['performance'] * $total['quality']
             : null;
+        $total['machines_included'] = count($base);
+        $total['machines_total'] = count($rows);
 
         return [
             'period' => $period,
