@@ -32,6 +32,7 @@ final class Auth
         'andon'         => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'maintenance'   => ['admin', 'operator', 'maintenance', 'manager', 'viewer'],
         'reports'       => ['admin', 'quality', 'maintenance', 'manager', 'viewer'],
+        'oee'           => ['admin', 'operator', 'quality', 'maintenance', 'manager', 'viewer'],
         'notifications' => ['admin', 'quality', 'maintenance', 'manager'],
         'users'         => ['admin'],
         'settings'      => ['admin'],
@@ -56,6 +57,8 @@ final class Auth
         'cleanroom'     => ['admin', 'quality', 'operator', 'maintenance'],
         'maintenance'   => ['admin', 'maintenance'],
         'andon'         => ['admin', 'operator', 'quality', 'maintenance'],
+        // OEE oldal: állásidő-esemény rögzítése gyártás/karbantartás.
+        'oee'           => ['admin', 'operator', 'maintenance'],
         'notifications' => ['admin'],
         'users'         => ['admin'],
         'settings'      => ['admin'],

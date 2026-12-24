@@ -632,7 +632,8 @@ View::header('cleanext.title', 'cleanroom');
 <?php if ($canQualityRead): ?>
 <section class="card">
   <h2><?= t('cleanext.spc.title') ?></h2>
-  <p class="muted"><?= t('cleanext.spc.help') ?></p>
+  <p class="muted"><?= t('cleanext.spc.help') ?>
+    <a href="/oee.php#cpk"><?= t('common.nav.oee') ?></a></p>
   <form method="get" class="toolbar" action="/cleanroom-extensions.php">
     <input type="hidden" name="room_id" value="<?= $trendRoomId ?>">
     <input type="hidden" name="metric" value="<?= e($metric) ?>">

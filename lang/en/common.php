@@ -112,6 +112,7 @@ return [
     'common.lifecycle.protected_superadmin' => 'The super administrator account cannot be deleted or deactivated, and nobody else can modify it.',
     'common.nav.automotive' => 'Automotive',
     'common.nav.cleanroom' => 'Cleanroom',
+    'common.nav.oee' => 'OEE and Cpk',
     'common.app.tagline_live' => 'Live system',
     'common.footer.live' => 'Syntraiq MES — live system.',
 ];

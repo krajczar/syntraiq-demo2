@@ -30,6 +30,7 @@ final class View
             ['andon', '/andon.php', 'common.nav.andon', '◉'],
             ['maintenance', '/maintenance.php', 'common.nav.maintenance', '⚒'],
             ['reports', '/reports.php', 'common.nav.reports', '▥'],
+            ['oee', '/oee.php', 'common.nav.oee', '◔'],
             ['notifications', '/notifications.php', 'common.nav.notifications', '✉'],
             ['users', '/users.php', 'common.nav.users', '☺'],
             ['settings', '/settings.php', 'common.nav.settings', '⚙'],

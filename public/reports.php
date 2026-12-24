@@ -39,6 +39,7 @@ if (($_GET['export'] ?? '') === 'csv') {
 View::header('reports.title', 'reports');
 ?>
 <p class="muted"><?= t('reports.note') ?></p>
+<p><a class="btn primary" href="/oee.php"><?= t('common.nav.oee') ?></a></p>
 
 <section class="card table-card">
   <h2><?= t('reports.oee.title') ?></h2>

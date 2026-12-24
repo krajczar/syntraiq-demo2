@@ -112,6 +112,7 @@ return [
     'common.lifecycle.protected_superadmin' => 'A szuperadmin fiók nem törölhető, nem inaktiválható és más nem módosíthatja.',
     'common.nav.automotive' => 'Autóipar',
     'common.nav.cleanroom' => 'Tisztatér',
+    'common.nav.oee' => 'OEE és Cpk',
     'common.app.tagline_live' => 'Éles rendszer',
     'common.footer.live' => 'Syntraiq MES — éles rendszer.',
 ];

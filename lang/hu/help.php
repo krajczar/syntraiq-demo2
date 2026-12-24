@@ -14,4 +14,6 @@ return [
     'help.setup.text' => 'Anyag, lövéstömeg, falvastagság, folyási hossz, csigaátmérő és záróerő megadásával T1 első-lövés alapparamétereket kapsz: adagolási út, párna, V/P átkapcsolás, hőmérsékletek, hűtési idő és záróerő-ellenőrzés. A hibatanácsadó kanónikus hibakódokkal ad lépésenkénti javaslatot; a számítás menthető a böngészőben és beállítási lapként nyomtatható.',
     'help.andon.title' => 'Andon tábla — súgó',
     'help.andon.text' => 'Az Andon tábla nagy képernyőre készült élő üzemállapot: gépenként állapot, OEE, ciklusidő-eltérés a névlegestől és adatfrissesség. Segítséghívás indítható műszakvezetőhöz, anyagellátáshoz, minőségügyhöz vagy karbantartáshoz; a hívás nyugtázható és lezárható, kora alapján 15 percnél figyelmeztet, 30 percnél kritikus. Az oldal 30 másodpercenként frissül.',
+    'help.oee.title' => 'OEE veszteségbontás és élő Cpk — súgó',
+    'help.oee.text' => 'Az oldal a meglévő adatokból számol: OEE gépenként és összesítve műszak, nap vagy hét időszakban, a hat nagy veszteség (meghibásodás, átállás, kis megállás, sebességveszteség, folyamatselej, indítási selejt) bontásával és veszteség-Paretóval. Az állásidő-események itt rögzíthetők. Az élő Cpk a mérésekből és a gépi ciklusidőből számol folyamatképességet képességsávokkal és trenddel; a számítási alapokat és korlátokat az oldal őszintén jelzi.',
 ];

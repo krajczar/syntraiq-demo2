@@ -112,6 +112,7 @@ return [
     'common.lifecycle.protected_superadmin' => 'Das Superadministrator-Konto kann nicht gelöscht oder deaktiviert und von niemand anderem geändert werden.',
     'common.nav.automotive' => 'Automobil',
     'common.nav.cleanroom' => 'Reinraum',
+    'common.nav.oee' => 'OEE und Cpk',
     'common.app.tagline_live' => 'Echtsystem',
     'common.footer.live' => 'Syntraiq MES — Echtsystem.',
 ];

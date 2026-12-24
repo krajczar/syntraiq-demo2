@@ -112,6 +112,7 @@ return [
     'common.lifecycle.protected_superadmin' => '최고 관리자 계정은 삭제하거나 비활성화할 수 없으며 다른 사람이 수정할 수 없습니다.',
     'common.nav.automotive' => '자동차',
     'common.nav.cleanroom' => '클린룸',
+    'common.nav.oee' => 'OEE 및 Cpk',
     'common.app.tagline_live' => '운영 시스템',
     'common.footer.live' => 'Syntraiq MES — 운영 시스템.',
 ];

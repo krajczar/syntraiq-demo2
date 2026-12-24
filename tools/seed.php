@@ -58,6 +58,7 @@ $schema = [
     'DROP TABLE IF EXISTS alerts',
     'DROP TABLE IF EXISTS oee_history',
     'DROP TABLE IF EXISTS scrap_reasons',
+    'DROP TABLE IF EXISTS downtime_events',
     'DROP TABLE IF EXISTS telemetry',
     'DROP TABLE IF EXISTS machines',
     'DROP TABLE IF EXISTS orders',
@@ -342,8 +343,12 @@ if ($schemaOnly) {
     if (!function_exists('system_migrate')) {
         require $appRoot . '/tools/migrate-system.php';
     }
+    if (!function_exists('oee_migrate')) {
+        require $appRoot . '/tools/migrate-oee.php';
+    }
     auto_extensions_migrate($pdo, false);
     clean_extensions_migrate($pdo, false);
+    oee_migrate($pdo, false);
     system_migrate($pdo);
     return;
 }
@@ -723,6 +728,10 @@ if (!function_exists('system_migrate')) {
 }
 auto_extensions_migrate($pdo, true);
 clean_extensions_migrate($pdo, true);
+if (!function_exists('oee_migrate')) {
+    require $appRoot . '/tools/migrate-oee.php';
+}
+oee_migrate($pdo, true);
 system_migrate($pdo);
 }
 
