@@ -30,7 +30,7 @@ return [
     'oee.loss.scrap_startup' => '초기 불량',
     'oee.loss.valuable' => '가치 시간',
     'oee.pareto.title' => '손실 파레토 (전체 기계)',
-    'oee.pareto.minutes' => ':minutes분',
+    'oee.pareto.minutes' => '{minutes}분',
     'oee.pareto.share' => '계획 시간의 {percent}%',
     'oee.pareto.cumulative' => '누적 {percent}%',
     'oee.detail.title' => '기계별 손실 (분)',
